@@ -112,3 +112,23 @@ export async function seedChore(db, fam, { title = 'Make bed', emoji = '🛏', s
   for (const k of assignees) await db.q('insert into chore_assignees(chore_id, kid_id) values ($1, $2)', [id, fam.kids[k]])
   return id
 }
+
+/** Family + one chore + today's instance at 2026-11-30 noon LA. Returns { fam, choreId, instanceId }. */
+export async function seedToday(db, choreOpts = {}) {
+  const fam = await seedFamily(db)
+  const choreId = await seedChore(db, fam, choreOpts)
+  await db.at('2026-11-30T20:00:00Z')
+  await db.asService()
+  await db.q('select run_daily_jobs()')
+  await db.asAdmin()
+  const row = await db.one(
+    `select id from chore_instances where chore_id=$1 and day = coalesce($2::date, '2026-11-30')`,
+    [choreId, choreOpts.due_date ?? null],
+  )
+  return { fam, choreId, instanceId: row.id }
+}
+
+export async function balance(db, kidId) {
+  await db.asAdmin()
+  return (await db.one('select coalesce(sum(delta),0)::int as s from star_ledger where kid_id=$1', [kidId])).s
+}
