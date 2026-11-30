@@ -127,3 +127,18 @@ test('anonymous visitors have no privileges on any public table or view', async 
     expect(rows).toEqual([])
   })
 })
+
+test('the service role (used by Edge Functions) can read and write every public table', async () => {
+  await withTx(async (db) => {
+    const rows = await db.q(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and not (has_table_privilege('service_role', c.oid, 'select') and has_table_privilege('service_role', c.oid, 'insert')
+                  and has_table_privilege('service_role', c.oid, 'update') and has_table_privilege('service_role', c.oid, 'delete'))`,
+    )
+    expect(rows.map((r) => r.relname)).toEqual([])
+    const fam = await seedFamily(db)
+    await db.asService()
+    expect(await db.one('select role from members where user_id = $1', [fam.parents.Pat])).toEqual({ role: 'parent' })
+  })
+})

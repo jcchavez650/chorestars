@@ -38,6 +38,8 @@ grant select on storage.buckets to authenticated, service_role;
 
 -- Supabase grants everything on public tables to these roles by default; RLS is the guard.
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+-- Hosted Supabase (2026) gives service_role only maintenance rights on new tables, not select/insert/update.
+alter default privileges in schema public grant delete, truncate, references, trigger on tables to service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
