@@ -24,6 +24,7 @@ beforeEach(() => {
   api.listRedemptions.mockResolvedValue([])
   api.getBalances.mockResolvedValue({ maya: { stars: 5, available: 5, owedCents: 450 }, leo: { stars: 0, available: 0, owedCents: 0 } })
   api.listInstances.mockResolvedValue([])
+  api.listChores.mockResolvedValue([])
   api.ensureInstances.mockResolvedValue(null)
   api.photoUrl.mockResolvedValue('https://example.invalid/a.jpg')
   api.subscribeFamily.mockImplementation((_fid, cb) => { realtime = cb; return () => {} })
@@ -107,4 +108,51 @@ test('InstanceActions: excuse sends the optional note', async () => {
   await userEvent.type(screen.getByLabelText(/note/i), 'sick')
   await userEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
   expect(api.excuse).toHaveBeenCalledWith(missed.id, 'sick')
+})
+
+test("today's chores are grouped by kid, with shared chores in their own group", async () => {
+  api.listInstances.mockResolvedValue([
+    inst({ title: 'Make bed', assignees: ['maya'] }),
+    inst({ title: 'Trash', assignees: ['leo'] }),
+    inst({ title: 'Dishes', assignees: ['maya', 'leo'] }),
+  ])
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  const maya = await screen.findByRole('region', { name: "Maya's chores" })
+  const leo = screen.getByRole('region', { name: "Leo's chores" })
+  const shared = screen.getByRole('region', { name: 'Shared chores' })
+  expect(within(maya).getByText('Make bed')).toBeInTheDocument()
+  expect(within(maya).queryByText('Trash')).not.toBeInTheDocument()
+  expect(within(leo).getByText('Trash')).toBeInTheDocument()
+  expect(within(shared).getByText('Dishes')).toBeInTheDocument()
+})
+
+test('the day picker shows an earlier day with its override buttons', async () => {
+  api.listInstances.mockImplementation(async (from) =>
+    from === '2026-11-29' ? [inst({ title: 'Teeth', day: '2026-11-29', status: 'missed', assignees: ['maya'] })] : [])
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  await userEvent.click(await screen.findByRole('button', { name: /sun 29/i }))
+  const maya = await screen.findByRole('region', { name: "Maya's chores" })
+  expect(within(maya).getByText('Teeth')).toBeInTheDocument()
+  expect(within(maya).getByRole('button', { name: /excuse/i })).toBeInTheDocument()
+  expect(api.listInstances).toHaveBeenCalledWith('2026-11-29', '2026-11-29')
+})
+
+test('the day picker can go back a week but not past this week', async () => {
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  const next = await screen.findByRole('button', { name: /next week/i })
+  expect(next).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /previous week/i }))
+  expect(screen.getByRole('button', { name: /sun 22/i })).toBeInTheDocument()
+  expect(next).toBeEnabled()
+})
+
+test('a future day shows upcoming chores without override buttons', async () => {
+  api.listChores.mockResolvedValue([{ id: 'c1', title: 'Make bed', emoji: '🛏', stars: 2, time_of_day: null, repeat: 'daily',
+    weekdays: null, due_date: null, starts_on: '2026-11-01', active: true, assignees: ['maya'] }])
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  await userEvent.click(await screen.findByRole('button', { name: /wed 2/i }))
+  const maya = await screen.findByRole('region', { name: "Maya's chores" })
+  expect(within(maya).getByText('Make bed')).toBeInTheDocument()
+  expect(within(maya).getByText('Coming up')).toBeInTheDocument()
+  expect(within(maya).queryByRole('button')).not.toBeInTheDocument()
 })

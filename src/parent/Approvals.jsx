@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import { formatCents } from '../lib/format.js'
 import { localToday } from '../lib/time.js'
-import InstanceActions from './InstanceActions.jsx'
+import DayChores from './DayChores.jsx'
 
 function Photo({ path }) {
   const [url, setUrl] = useState(null)
@@ -76,24 +76,23 @@ export default function Approvals() {
   const [requests, setRequests] = useState([])
   const [balances, setBalances] = useState({})
   const [members, setMembers] = useState([])
-  const [todayList, setTodayList] = useState([])
+  const [refreshKey, setRefreshKey] = useState(0)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     try {
       await api.ensureInstances(me.family_id, today)
-      const [s, r, b, m, t] = await Promise.all([
+      const [s, r, b, m] = await Promise.all([
         api.listPendingSubmissions(),
         api.listRedemptions({ status: 'pending' }),
         api.getBalances(),
         api.listMembers(),
-        api.listInstances(today, today),
       ])
       setSubs(s ?? [])
       setRequests(r ?? [])
       setBalances(b ?? {})
       setMembers(m ?? [])
-      setTodayList(t ?? [])
+      setRefreshKey((k) => k + 1)
       setError('')
     } catch (err) {
       setError(friendly(err))
@@ -162,17 +161,8 @@ export default function Approvals() {
         )
       })}
 
-      <h2>Today's chores</h2>
-      {todayList.length === 0 && <p className="muted">No chores today.</p>}
-      {todayList.map((i) => (
-        <div key={i.id} className="card stack">
-          <div className="row spread">
-            <span><span aria-hidden="true">{i.emoji}</span> <b>{i.title}</b> <span className="small muted">· {i.assignees.map(nameOf).join(', ')}</span></span>
-            <span className="pill">{i.status === 'approved' && i.claimed_by ? `Done by ${nameOf(i.claimed_by)}` : i.status}</span>
-          </div>
-          <InstanceActions instance={i} kids={kids} onDone={load} />
-        </div>
-      ))}
+      <h2>Chores by day</h2>
+      <DayChores today={today} kids={kids} nameOf={nameOf} refreshKey={refreshKey} onChanged={load} />
     </div>
   )
 }
