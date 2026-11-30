@@ -1,0 +1,117 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import * as api from '../api/index.js'
+import ManageChores from './ManageChores.jsx'
+import ManageKids from './ManageKids.jsx'
+import FamilySettings from './FamilySettings.jsx'
+import ManageRewards from './ManageRewards.jsx'
+import { renderAs, PAT, MEMBERS } from '../test-utils.jsx'
+
+vi.mock('../api/index.js')
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T20:00:00Z'))
+  api.listMembers.mockResolvedValue(MEMBERS)
+  api.listChores.mockResolvedValue([])
+  api.listRewards.mockResolvedValue([])
+  api.getBalances.mockResolvedValue({})
+  api.saveChore.mockResolvedValue({ id: 'c1' })
+})
+afterEach(() => vi.useRealTimers())
+
+async function openForm() {
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  await userEvent.click(await screen.findByRole('button', { name: /add a chore/i }))
+  await userEvent.type(screen.getByLabelText(/chore name/i), 'Clean garage')
+}
+
+test('weekly with no days picked shows an error and does not save', async () => {
+  await openForm()
+  await userEvent.click(screen.getByLabelText('Maya'))
+  await userEvent.click(screen.getByRole('radio', { name: /certain days/i }))
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  expect(screen.getByText('Pick at least one day')).toBeInTheDocument()
+  expect(api.saveChore).not.toHaveBeenCalled()
+})
+
+test('picking two kids marks the chore as shared', async () => {
+  await openForm()
+  await userEvent.click(screen.getByLabelText('Maya'))
+  await userEvent.click(screen.getByLabelText('Leo'))
+  expect(screen.getByText(/shared/i)).toBeInTheDocument()
+})
+
+test('a one-time chore is saved with a due date and no weekdays', async () => {
+  await openForm()
+  await userEvent.click(screen.getByLabelText('Maya'))
+  await userEvent.clear(screen.getByLabelText(/stars/i))
+  await userEvent.type(screen.getByLabelText(/stars/i), '5')
+  await userEvent.click(screen.getByRole('radio', { name: /one time/i }))
+  await userEvent.type(screen.getByLabelText(/due date/i), '2026-12-06')
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  await waitFor(() => expect(api.saveChore).toHaveBeenCalled())
+  const [chore, assignees] = api.saveChore.mock.calls[0]
+  expect(chore).toMatchObject({ family_id: 'f1', title: 'Clean garage', stars: 5, repeat: 'once', due_date: '2026-12-06', weekdays: null, starts_on: '2026-11-30' })
+  expect(assignees).toEqual(['maya'])
+})
+
+test('a chore needs at least one kid', async () => {
+  await openForm()
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  expect(screen.getByText('Pick at least one kid')).toBeInTheDocument()
+  expect(api.saveChore).not.toHaveBeenCalled()
+})
+
+test('adding a kid with a taken username shows a friendly error', async () => {
+  api.createKid.mockRejectedValue(new Error('username_taken'))
+  renderAs(PAT, <ManageKids />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /add a kid/i }))
+  await userEvent.type(screen.getByLabelText(/^name/i), 'Ana')
+  await userEvent.type(screen.getByLabelText(/username/i), 'ana')
+  await userEvent.type(screen.getByLabelText(/pin/i), '123456')
+  await userEvent.click(screen.getByRole('button', { name: /create kid/i }))
+  expect(api.createKid).toHaveBeenCalledWith({ display_name: 'Ana', username: 'ana', pin: '123456' })
+  expect(await screen.findByText('That username is taken')).toBeInTheDocument()
+})
+
+test('adjusting stars requires a note', async () => {
+  api.adjustStars.mockResolvedValue(null)
+  renderAs(PAT, <ManageKids />, { route: '/parent/settings' })
+  await userEvent.click((await screen.findAllByRole('button', { name: /adjust stars/i }))[0])
+  await userEvent.type(screen.getByLabelText(/amount/i), '-3')
+  const save = screen.getByRole('button', { name: /save adjustment/i })
+  expect(save).toBeDisabled()
+  await userEvent.type(screen.getByLabelText(/reason/i), 'broke a rule')
+  await userEvent.click(save)
+  expect(api.adjustStars).toHaveBeenCalledWith('maya', -3, 'broke a rule')
+})
+
+test('choosing 10 stars per dollar saves cents_per_star 10', async () => {
+  api.updateFamily.mockResolvedValue(null)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.selectOptions(await screen.findByLabelText(/stars per dollar/i), '20')
+  await userEvent.selectOptions(screen.getByLabelText(/stars per dollar/i), '10')
+  await userEvent.click(screen.getByRole('button', { name: /save settings/i }))
+  expect(api.updateFamily).toHaveBeenCalledWith('f1', expect.objectContaining({ cents_per_star: 10 }))
+})
+
+test('invite a parent shows a join link', async () => {
+  api.createInvite.mockResolvedValue('ABCD2345')
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /invite a parent/i }))
+  expect(await screen.findByText(/#\/join\/ABCD2345/)).toBeInTheDocument()
+})
+
+test('adding a reward saves it for the family', async () => {
+  api.saveReward.mockResolvedValue({ id: 'r1' })
+  renderAs(PAT, <ManageRewards />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /add a reward/i }))
+  await userEvent.type(screen.getByLabelText(/reward name/i), 'Pick dinner')
+  await userEvent.clear(screen.getByLabelText(/stars/i))
+  await userEvent.type(screen.getByLabelText(/stars/i), '15')
+  await userEvent.click(screen.getByRole('button', { name: /save reward/i }))
+  expect(api.saveReward).toHaveBeenCalledWith(expect.objectContaining({ family_id: 'f1', title: 'Pick dinner', stars: 15 }))
+})

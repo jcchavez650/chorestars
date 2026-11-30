@@ -4,9 +4,13 @@ import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import TabBar from '../components/TabBar.jsx'
 import Approvals from './Approvals.jsx'
+import ManageChores from './ManageChores.jsx'
+import ManageKids from './ManageKids.jsx'
+import ManageRewards from './ManageRewards.jsx'
+import FamilySettings from './FamilySettings.jsx'
 
 export default function ParentApp() {
-  const { me } = useAuth()
+  const { me, refresh } = useAuth()
   const [waiting, setWaiting] = useState(0)
 
   const loadCount = useCallback(async () => {
@@ -27,6 +31,15 @@ export default function ParentApp() {
       </header>
       <Routes>
         <Route index element={<Approvals />} />
+        <Route path="chores" element={<ManageChores />} />
+        <Route path="settings" element={
+          <div className="stack">
+            <ManageKids />
+            <ManageRewards />
+            <FamilySettings />
+            <button className="btn danger" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+          </div>
+        } />
       </Routes>
       <TabBar tabs={[
         { to: '/parent', label: 'Approvals', icon: '📥', badge: waiting, end: true },
