@@ -89,3 +89,15 @@ test('every public table has RLS enabled', async () => {
     expect(rows).toEqual([])
   })
 })
+
+test('no function in public is executable by anon or PUBLIC', async () => {
+  await withTx(async (db) => {
+    const rows = await db.q(
+      `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.prokind = 'f'
+         and (has_function_privilege('anon', p.oid, 'execute')
+              or coalesce(p.proacl::text like '%{=X%' or p.proacl::text like '%,=X%', true))`,
+    )
+    expect(rows.map((r) => r.proname)).toEqual([])
+  })
+})
