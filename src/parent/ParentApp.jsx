@@ -8,6 +8,7 @@ import ManageChores from './ManageChores.jsx'
 import ManageKids from './ManageKids.jsx'
 import ManageRewards from './ManageRewards.jsx'
 import FamilySettings from './FamilySettings.jsx'
+import Dashboard from './Dashboard.jsx'
 
 export default function ParentApp() {
   const { me, refresh } = useAuth()
@@ -31,6 +32,7 @@ export default function ParentApp() {
       </header>
       <Routes>
         <Route index element={<Approvals />} />
+        <Route path="dashboard" element={<Dashboard />} />
         <Route path="chores" element={<ManageChores />} />
         <Route path="settings" element={
           <div className="stack">
