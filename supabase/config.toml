@@ -1,0 +1,22 @@
+# Supabase CLI project config (used by `supabase start`, `supabase link`, `supabase db push`).
+project_id = "chore-tracker"
+
+[api]
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 16
+
+[auth]
+site_url = "http://localhost:5173/chore-tracker/"
+additional_redirect_urls = ["http://localhost:5173/chore-tracker/"]
+minimum_password_length = 6
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[storage]
+file_size_limit = "5MiB"
