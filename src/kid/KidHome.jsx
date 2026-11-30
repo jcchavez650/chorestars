@@ -2,15 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as api from '../api/index.js'
 import { compressImage } from '../lib/image.js'
 import { friendly } from '../lib/errors.js'
-import { localToday, weekDays } from '../lib/time.js'
+import { addDays, localToday, weekDays } from '../lib/time.js'
+import { previewsFor } from '../lib/schedule.js'
 import WeekStrip from './WeekStrip.jsx'
 import ChoreRow from './ChoreRow.jsx'
 
 export default function KidHome({ me, names, onChanged }) {
   const today = localToday(me.family.timezone)
-  const days = useMemo(() => weekDays(today), [today])
+  const thisWeek = useMemo(() => weekDays(today), [today])
+  const nextWeek = useMemo(() => weekDays(addDays(today, 7)), [today])
+  const [week, setWeek] = useState(0) // 0 = this week, 1 = next week
+  const days = week === 0 ? thisWeek : nextWeek
   const [selected, setSelected] = useState(today)
   const [instances, setInstances] = useState(null)
+  const [chores, setChores] = useState([])
   const [submissions, setSubmissions] = useState([])
   const [rowState, setRowState] = useState({}) // id -> { busy, error }
   const [loadError, setLoadError] = useState('')
@@ -18,15 +23,20 @@ export default function KidHome({ me, names, onChanged }) {
   const load = useCallback(async () => {
     try {
       await api.ensureInstances(me.family_id, today)
-      const [list, subs] = await Promise.all([api.listInstances(days[0], days[6]), api.listSubmissions(days[0], days[6])])
-      setInstances(list)
+      const [list, subs, ch] = await Promise.all([
+        api.listInstances(thisWeek[0], nextWeek[6]),
+        api.listSubmissions(thisWeek[0], thisWeek[6]),
+        api.listChores(),
+      ])
+      setInstances(list ?? [])
       setSubmissions(subs ?? [])
+      setChores(ch ?? [])
       setLoadError('')
     } catch (err) {
       setLoadError(friendly(err))
       setInstances((cur) => cur ?? [])
     }
-  }, [me.family_id, today, days])
+  }, [me.family_id, today, thisWeek, nextWeek])
 
   useEffect(() => {
     load()
@@ -47,8 +57,9 @@ export default function KidHome({ me, names, onChanged }) {
     }
   }
 
-  const visible = (instances ?? [])
-    .filter((i) => i.window_start <= selected && selected <= i.day)
+  const real = (instances ?? []).filter((i) => i.window_start <= selected && selected <= i.day)
+  const upcoming = selected > today ? previewsFor(chores, instances ?? [], selected) : []
+  const visible = [...real, ...upcoming]
     .sort((a, b) => (a.time_of_day ?? '99').localeCompare(b.time_of_day ?? '99') || a.title.localeCompare(b.title))
 
   const lastRejectNote = (instId) =>
@@ -56,6 +67,14 @@ export default function KidHome({ me, names, onChanged }) {
 
   return (
     <>
+      <div className="grid2" style={{ marginBottom: 8 }} role="group" aria-label="Pick a week">
+        {['This week', 'Next week'].map((label, i) => (
+          <button key={label} type="button" className={week === i ? 'btn small primary' : 'btn small'} aria-pressed={week === i}
+            onClick={() => { setWeek(i); setSelected(i === 0 ? today : nextWeek[0]) }}>
+            {label}
+          </button>
+        ))}
+      </div>
       <WeekStrip days={days} selected={selected} today={today} onSelect={setSelected} />
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {instances === null ? (
@@ -65,7 +84,7 @@ export default function KidHome({ me, names, onChanged }) {
       ) : (
         <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {visible.map((inst) => {
-            const canSubmit = selected === today && inst.window_start <= today && today <= inst.day
+            const canSubmit = !inst.preview && selected === today && inst.window_start <= today && today <= inst.day
               && inst.status === 'open' && inst.assignees.includes(me.user_id)
             return (
               <ChoreRow

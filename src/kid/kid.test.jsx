@@ -22,6 +22,7 @@ beforeEach(() => {
   api.listRewards.mockResolvedValue([])
   api.listRedemptions.mockResolvedValue([])
   api.listSubmissions.mockResolvedValue([])
+  api.listChores.mockResolvedValue([])
   image.compressImage.mockResolvedValue(new Blob(['small'], { type: 'image/jpeg' }))
 })
 afterEach(() => vi.useRealTimers())
@@ -107,4 +108,28 @@ test('cash out shows the dollar amount and sends a cash request', async () => {
   expect(screen.getByText('= $0.50')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: /cash out/i }))
   expect(api.requestRedemption).toHaveBeenCalledWith('cash', null, 5)
+})
+
+test('a future day this week shows its repeating chores as coming up, with no send button', async () => {
+  api.listInstances.mockResolvedValue([inst()])
+  api.listChores.mockResolvedValue([{ id: 'Make bed', title: 'Make bed', emoji: '🛏', stars: 2, time_of_day: null, repeat: 'daily',
+    weekdays: null, due_date: null, starts_on: '2026-11-01', active: true, assignees: ['maya'] }])
+  renderAs(MAYA, <KidApp />, { route: '/kid' })
+  await screen.findByLabelText('Send photo for Make bed')
+  await userEvent.click(screen.getByRole('button', { name: /thu 3/i }))
+  expect(await screen.findByText('Make bed')).toBeInTheDocument()
+  expect(screen.getByText('Coming up')).toBeInTheDocument()
+  expect(screen.queryByLabelText(/send photo/i)).not.toBeInTheDocument()
+})
+
+test('next week can be viewed too', async () => {
+  api.listInstances.mockResolvedValue([])
+  api.listChores.mockResolvedValue([{ id: 'c9', title: 'Trash', emoji: '🗑', stars: 1, time_of_day: null, repeat: 'weekly',
+    weekdays: [2], due_date: null, starts_on: '2026-11-01', active: true, assignees: ['maya'] }])
+  renderAs(MAYA, <KidApp />, { route: '/kid' })
+  await userEvent.click(await screen.findByRole('button', { name: /next week/i }))
+  await userEvent.click(screen.getByRole('button', { name: /tue 8/i }))
+  expect(await screen.findByText('Trash')).toBeInTheDocument()
+  expect(screen.getByText('Coming up')).toBeInTheDocument()
+  expect(api.listInstances).toHaveBeenCalledWith('2026-11-29', '2026-12-12')
 })
