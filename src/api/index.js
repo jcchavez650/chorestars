@@ -202,8 +202,12 @@ export const listPayouts = (kidId) =>
   q(supabase.from('payouts').select('*').eq('kid_id', kidId).order('created_at', { ascending: false }))
 
 // ---------- realtime ----------
+let channelSeq = 0
+
 export function subscribeFamily(familyId, onChange) {
-  const channel = supabase.channel(`family-${familyId}`)
+  // Unique name per subscriber: supabase-js returns an existing channel for a repeated name,
+  // and adding listeners to an already-subscribed channel throws (blank screen).
+  const channel = supabase.channel(`family-${familyId}-${++channelSeq}`)
   for (const table of ['chore_instances', 'submissions', 'redemptions']) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `family_id=eq.${familyId}` }, onChange)
   }
