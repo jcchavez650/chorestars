@@ -8,10 +8,10 @@ export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:4173/chore-tracker/',
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:4173/chorestars/',
     launchOptions: fs.existsSync(localChromium) ? { executablePath: localChromium, args: ['--no-sandbox'] } : {},
   },
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: 'npm run build && npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/chore-tracker/', reuseExistingServer: true, timeout: 120_000 },
+    : { command: 'npm run build && npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/chorestars/', reuseExistingServer: true, timeout: 120_000 },
 })

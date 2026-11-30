@@ -1,5 +1,5 @@
 # Supabase CLI project config (used by `supabase start`, `supabase link`, `supabase db push`).
-project_id = "chore-tracker"
+project_id = "chorestars"
 
 [api]
 port = 54321
@@ -10,8 +10,8 @@ port = 54322
 major_version = 17
 
 [auth]
-site_url = "http://localhost:5173/chore-tracker/"
-additional_redirect_urls = ["http://localhost:5173/chore-tracker/"]
+site_url = "http://localhost:5173/chorestars/"
+additional_redirect_urls = ["http://localhost:5173/chorestars/"]
 minimum_password_length = 6
 
 [auth.email]

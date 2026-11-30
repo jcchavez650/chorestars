@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  base: '/chore-tracker/',
+  base: '/chorestars/',
   plugins: [
     react(),
     VitePWA({
@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'ChoreStars',
         short_name: 'ChoreStars',
         description: 'Family chores, stars, and rewards',
-        start_url: '/chore-tracker/',
-        scope: '/chore-tracker/',
+        start_url: '/chorestars/',
+        scope: '/chorestars/',
         display: 'standalone',
         background_color: '#f6f3ff',
         theme_color: '#5b3fd6',

@@ -1,11 +1,11 @@
-// Runs anywhere: checks the built PWA loads under /chore-tracker/ with its manifest and sign-in screens.
+// Runs anywhere: checks the built PWA loads under /chorestars/ with its manifest and sign-in screens.
 import { test, expect } from '@playwright/test'
 
 test('the app loads with its manifest and both sign-in screens', async ({ page, request }) => {
   await page.goto('./')
   await expect(page.getByRole('heading', { name: /chorestars/i })).toBeVisible()
   const manifest = await (await request.get('manifest.webmanifest')).json()
-  expect(manifest).toMatchObject({ name: 'ChoreStars', start_url: '/chore-tracker/', scope: '/chore-tracker/', display: 'standalone' })
+  expect(manifest).toMatchObject({ name: 'ChoreStars', start_url: '/chorestars/', scope: '/chorestars/', display: 'standalone' })
   await page.getByRole('link', { name: /i'm a kid/i }).click()
   await expect(page.getByLabel('Username')).toBeVisible()
   await expect(page.getByLabel('PIN')).toBeVisible()

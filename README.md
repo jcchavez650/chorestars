@@ -6,10 +6,10 @@ the parents set up, or cash out for money at a rate the parents choose. Parents
 get a dashboard showing how each kid is doing.
 
 It installs to the home screen on iPhone and Android (it's a PWA). It runs on
-**Supabase** (logins, database, photo storage) and is hosted on this repo's
-**GitHub Pages** site at `/chore-tracker/`.
+**Supabase** (logins, database, photo storage) and is hosted on **GitHub Pages** at
+**https://jcchavez650.github.io/chorestars/**.
 
-Design: [`docs/superpowers/specs/2026-11-30-chore-tracker-design.md`](../docs/superpowers/specs/2026-11-30-chore-tracker-design.md)
+Design: [`docs/design.md`](docs/design.md) · Build plan: [`docs/implementation-plan.md`](docs/implementation-plan.md)
 
 ## What's in here
 
@@ -50,8 +50,8 @@ To set up a **different** Supabase project from scratch:
 insert into public.family_creation_codes(code) values ('ANY-CODE-YOU-LIKE');
 ```
 
-The app is published by the Pages workflow when changes reach `main`, at
-`https://jcchavez650.github.io/JC-Home/chore-tracker/`. Kitoz Burger stays at the root.
+The app is published by `.github/workflows/deploy.yml` whenever changes reach `main`
+(tests run first). One-time: *Settings → Pages → Source: "GitHub Actions"*.
 
 ## Using it
 
@@ -66,7 +66,7 @@ The app is published by the Pages workflow when changes reach `main`, at
 ```bash
 npm install
 cp .env.example .env        # fill in your Supabase URL and anon key
-npm run dev                 # http://localhost:5173/chore-tracker/
+npm run dev                 # http://localhost:5173/chorestars/
 ```
 
 ### Tests
