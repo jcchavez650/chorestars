@@ -1,0 +1,221 @@
+// Every Supabase call the UI makes lives here, so screens can be tested with this module mocked.
+// Functions return data or throw Error(code), where code is the short code raised by the database
+// (e.g. 'not_enough_stars') or a client-side code ('invalid_login', 'upload_failed', 'network').
+import supabase from '../lib/supabase.js'
+
+const KID_EMAIL_DOMAIN = 'kids.chorestars.invalid'
+
+function fail(error) {
+  const msg = error?.message || String(error)
+  if (/Invalid login credentials/i.test(msg)) throw new Error('invalid_login')
+  if (/Failed to fetch|NetworkError|fetch failed/i.test(msg)) throw new Error('network')
+  throw new Error(msg)
+}
+
+async function q(promise) {
+  const { data, error } = await promise
+  if (error) fail(error)
+  return data
+}
+
+const rpc = (fn, args) => q(supabase.rpc(fn, args))
+
+async function invoke(fn, body) {
+  const { data, error } = await supabase.functions.invoke(fn, { body })
+  if (error) {
+    let code = error.message
+    try {
+      const parsed = await error.context?.json?.()
+      if (parsed?.error) code = parsed.error
+    } catch {
+      /* keep generic message */
+    }
+    throw new Error(code)
+  }
+  return data
+}
+
+// ---------- auth ----------
+export async function getSession() {
+  const { data } = await supabase.auth.getSession()
+  return data.session
+}
+
+export function onAuthChange(cb) {
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => cb(session))
+  return () => data.subscription.unsubscribe()
+}
+
+export async function signInParent(email, password) {
+  await q(supabase.auth.signInWithPassword({ email: email.trim(), password }))
+}
+
+export async function signUpParent(email, password) {
+  const data = await q(supabase.auth.signUp({ email: email.trim(), password }))
+  return { needsConfirmation: !data.session }
+}
+
+export async function signInKid(username, pin) {
+  await q(supabase.auth.signInWithPassword({ email: `${username.trim().toLowerCase()}@${KID_EMAIL_DOMAIN}`, password: pin }))
+}
+
+export async function signOut() {
+  await supabase.auth.signOut()
+}
+
+export async function getMe() {
+  const session = await getSession()
+  if (!session) return null
+  const row = await q(
+    supabase.from('members').select('user_id, family_id, role, display_name, avatar, families(name, timezone, cents_per_star)')
+      .eq('user_id', session.user.id).maybeSingle(),
+  )
+  if (!row) return null
+  const { families, ...me } = row
+  return { ...me, family: families }
+}
+
+// ---------- family ----------
+export const createFamily = (code, familyName, displayName, tz) =>
+  rpc('create_family', { code, family_name: familyName, display_name: displayName, tz })
+export const createInvite = () => rpc('create_invite')
+export const acceptInvite = (code, displayName) => rpc('accept_invite', { code, display_name: displayName })
+
+export async function updateFamily(familyId, patch) {
+  await q(supabase.from('families').update(patch).eq('id', familyId))
+}
+
+export const listMembers = () => q(supabase.from('members').select('user_id, role, display_name, avatar, username').order('display_name'))
+export const createKid = (kid) => invoke('create-kid', kid)
+export const resetKidPin = (kidId, pin) => invoke('reset-kid-pin', { kid_id: kidId, pin })
+
+// ---------- chores ----------
+export async function listChores() {
+  const rows = await q(supabase.from('chores').select('*, chore_assignees(kid_id)').eq('active', true).order('created_at'))
+  return rows.map(({ chore_assignees, ...c }) => ({ ...c, assignees: chore_assignees.map((a) => a.kid_id) }))
+}
+
+/** Insert or update a chore and replace its assignees. */
+export async function saveChore(chore, assigneeIds) {
+  const { id, assignees: _ignored, ...fields } = chore
+  const saved = id
+    ? await q(supabase.from('chores').update(fields).eq('id', id).select().single())
+    : await q(supabase.from('chores').insert(fields).select().single())
+  if (id) await q(supabase.from('chore_assignees').delete().eq('chore_id', id))
+  if (assigneeIds.length) {
+    await q(supabase.from('chore_assignees').insert(assigneeIds.map((kid_id) => ({ chore_id: saved.id, kid_id }))))
+  }
+  return saved
+}
+
+export const deactivateChore = (id) => rpc('deactivate_chore', { chore: id })
+export const ensureInstances = (familyId, day) => rpc('ensure_instances', { fid: familyId, d: day })
+
+/** Instances whose window overlaps [from, to], with assignee ids. */
+export async function listInstances(from, to) {
+  const rows = await q(
+    supabase.from('chore_instances')
+      .select('*, chores(time_of_day, chore_assignees(kid_id))')
+      .lte('window_start', to).gte('day', from)
+      .order('day'),
+  )
+  return rows.map(({ chores, ...i }) => ({
+    ...i,
+    time_of_day: chores?.time_of_day ?? null,
+    assignees: (chores?.chore_assignees ?? []).map((a) => a.kid_id),
+  }))
+}
+
+/** Upload the photo, then claim the chore. Throws 'upload_failed' if the upload fails. */
+export async function submitChore(instance, blob, me) {
+  const path = `${me.family_id}/${me.user_id}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new Error('upload_failed')
+  return rpc('submit_chore', { instance: instance.id, photo_path: path })
+}
+
+export async function photoUrl(path) {
+  const data = await q(supabase.storage.from('proofs').createSignedUrl(path, 3600))
+  return data.signedUrl
+}
+
+// ---------- approvals and overrides ----------
+export async function listPendingSubmissions() {
+  return q(
+    supabase.from('submissions')
+      .select('*, chore_instances(title, emoji, stars, day)')
+      .eq('status', 'pending').order('created_at'),
+  )
+}
+
+export const decideSubmission = (id, approve, note = null) => rpc('decide_submission', { submission: id, approve, note })
+export const markDone = (instanceId, kidId = null, note = null) => rpc('override_mark_done', { instance: instanceId, kid: kidId, note })
+export const excuse = (instanceId, note = null) => rpc('override_excuse', { instance: instanceId, note })
+export const undoApproval = (instanceId, note = null) => rpc('override_undo', { instance: instanceId, note })
+
+export const listSubmissions = (from, to) =>
+  q(supabase.from('submissions').select('id, instance_id, kid_id, status, note, created_at, photo_path')
+    .gte('created_at', `${from}T00:00:00Z`).lte('created_at', `${to}T23:59:59Z`).order('created_at', { ascending: false }))
+
+// ---------- rewards ----------
+export const listRewards = () => q(supabase.from('rewards').select('*').eq('active', true).order('stars'))
+
+export async function saveReward(reward) {
+  const { id, ...fields } = reward
+  return id
+    ? q(supabase.from('rewards').update(fields).eq('id', id).select().single())
+    : q(supabase.from('rewards').insert(fields).select().single())
+}
+
+export const requestRedemption = (kind, rewardId = null, stars = null) =>
+  rpc('request_redemption', { kind, reward: rewardId, stars })
+
+export function listRedemptions({ status } = {}) {
+  let query = supabase.from('redemptions').select('*').order('created_at', { ascending: false })
+  if (status) query = query.eq('status', status)
+  return q(query)
+}
+
+export const decideRedemption = (id, approve) => rpc('decide_redemption', { redemption: id, approve })
+export const markPaid = (kidId) => rpc('mark_paid', { kid: kidId })
+export const adjustStars = (kidId, delta, note) => rpc('adjust_stars', { kid: kidId, delta, note })
+
+// ---------- balances and history ----------
+/** { [kidId]: { stars, available, owedCents } } for every kid the caller can see. */
+export async function getBalances() {
+  const [balances, owed, pending] = await Promise.all([
+    q(supabase.from('kid_balances').select('kid_id, stars')),
+    q(supabase.from('money_owed').select('kid_id, cents')),
+    q(supabase.from('redemptions').select('kid_id, stars').eq('status', 'pending')),
+  ])
+  const out = {}
+  for (const b of balances) out[b.kid_id] = { stars: b.stars, available: b.stars, owedCents: 0 }
+  for (const o of owed) if (out[o.kid_id]) out[o.kid_id].owedCents = o.cents
+  for (const p of pending) if (out[p.kid_id]) out[p.kid_id].available -= p.stars
+  return out
+}
+
+export const listLedger = (kidId) =>
+  q(supabase.from('star_ledger').select('*').eq('kid_id', kidId).order('created_at', { ascending: false }).limit(200))
+export const listPayouts = (kidId) =>
+  q(supabase.from('payouts').select('*').eq('kid_id', kidId).order('created_at', { ascending: false }))
+
+// ---------- realtime ----------
+export function subscribeFamily(familyId, onChange) {
+  const channel = supabase.channel(`family-${familyId}`)
+  for (const table of ['chore_instances', 'submissions', 'redemptions']) {
+    channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `family_id=eq.${familyId}` }, onChange)
+  }
+  channel.subscribe()
+  return () => supabase.removeChannel(channel)
+}
+
+// ---------- push ----------
+export async function savePushSubscription(sub) {
+  const json = sub.toJSON()
+  const session = await getSession()
+  await q(supabase.from('push_subscriptions').upsert(
+    { user_id: session.user.id, endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth },
+    { onConflict: 'endpoint' },
+  ))
+}
