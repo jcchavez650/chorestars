@@ -21,5 +21,14 @@ Deno.serve(async (req) => {
     if (markError) return json({ error: markError.message, purged }, 500)
     purged += batch.length
   }
-  return json({ purged })
+  // Uploads that no submission uses (a kid lost a race, or sending failed after the upload).
+  const { data: orphans, error: orphanError } = await admin.rpc('orphan_photos')
+  if (orphanError) return json({ error: orphanError.message, purged }, 500)
+  let orphansRemoved = 0
+  for (const batch of chunk(((orphans ?? []) as { name: string }[]).map((o) => o.name), 100)) {
+    const { error: rmError } = await admin.storage.from('proofs').remove(batch)
+    if (rmError) return json({ error: rmError.message, purged, orphansRemoved }, 500)
+    orphansRemoved += batch.length
+  }
+  return json({ purged, orphansRemoved })
 })

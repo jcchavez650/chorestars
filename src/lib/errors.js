@@ -22,6 +22,7 @@ const MESSAGES = {
   invalid_status: "That can't be done to this chore right now.",
   not_pending: 'Someone already handled this.',
   invalid_amount: 'Enter an amount above zero.',
+  already_done: "This chore was already done, so its date can't change. Make a new chore instead.",
 }
 
 export function friendly(err) {

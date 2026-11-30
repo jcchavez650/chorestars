@@ -85,7 +85,8 @@ export async function updateFamily(familyId, patch) {
   await q(supabase.from('families').update(patch).eq('id', familyId))
 }
 
-export const listMembers = () => q(supabase.from('members').select('user_id, role, display_name, avatar, username').order('display_name'))
+// Usernames come back only for parents.
+export const listMembers = () => rpc('list_members')
 export const createKid = (kid) => invoke('create-kid', kid)
 export const resetKidPin = (kidId, pin) => invoke('reset-kid-pin', { kid_id: kidId, pin })
 

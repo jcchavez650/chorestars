@@ -101,3 +101,22 @@ test('no function in public is executable by anon or PUBLIC', async () => {
     expect(rows.map((r) => r.proname)).toEqual([])
   })
 })
+
+test("a kid cannot see a sibling's chores, assignments, or username", async () => {
+  await withTx(async (db) => {
+    const a = await seedFamily(db)
+    await db.asAdmin()
+    await db.q(`update members set username='leo_secret' where user_id=$1`, [a.kids.Leo])
+    const leoOnly = await seedChore(db, a, { title: 'Leo only', assignees: ['Leo'] })
+    const shared = await seedChore(db, a, { title: 'Shared', assignees: ['Maya', 'Leo'] })
+    await db.as(a.kids.Maya)
+    expect((await db.q('select id from chores')).map((r) => r.id)).toEqual([shared])
+    expect(await db.q('select * from chore_assignees where chore_id=$1', [leoOnly])).toEqual([])
+    expect(await db.q('select kid_id from chore_assignees where chore_id=$1', [shared])).toHaveLength(2)
+    const members = await db.q('select * from list_members()')
+    expect(members.find((m) => m.display_name === 'Leo').username).toBeNull()
+    expect(await db.err('select username from members')).toMatch(/permission denied/)
+    await db.as(a.parents.Pat)
+    expect((await db.q('select * from list_members()')).find((m) => m.display_name === 'Leo').username).toBe('leo_secret')
+  })
+})

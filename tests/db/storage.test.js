@@ -48,3 +48,20 @@ test('photos_to_purge returns photos decided more than 30 days ago', async () =>
     expect(await db.err('select * from photos_to_purge()')).toMatch(/permission denied/)
   })
 })
+
+test('orphan_photos finds uploads older than a day that no submission uses', async () => {
+  await withTx(async (db) => {
+    const { fam, instanceId } = await seedToday(db)
+    const base = `${fam.familyId}/${fam.kids.Maya}`
+    await db.asAdmin()
+    await db.q(`insert into storage.objects(bucket_id, name, created_at) values
+      ('proofs', $1, '2026-11-28T00:00:00Z'), ('proofs', $2, '2026-11-28T00:00:00Z'), ('proofs', $3, '2026-11-30T19:00:00Z')`,
+      [`${base}/used.jpg`, `${base}/orphan-old.jpg`, `${base}/orphan-new.jpg`])
+    await db.as(fam.kids.Maya)
+    await db.q('select submit_chore($1, $2)', [instanceId, `${base}/used.jpg`])
+    await db.asService()
+    expect(await db.q('select name from orphan_photos()')).toEqual([{ name: `${base}/orphan-old.jpg` }])
+    await db.as(fam.parents.Pat)
+    expect(await db.err('select * from orphan_photos()')).toMatch(/permission denied/)
+  })
+})

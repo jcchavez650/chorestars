@@ -123,3 +123,44 @@ test('editing chore stars does not change existing instances; deactivate keeps p
     expect(await db.err('select deactivate_chore($1)', [c])).toMatch(/parents_only/)
   })
 })
+
+test('moving a one-time chore\'s due date replaces its open instance instead of adding a second', async () => {
+  await withTx(async (db) => {
+    const fam = await seedFamily(db)
+    const c = await seedChore(db, fam, { repeat: 'once', starts_on: '2026-11-30', due_date: '2026-12-03' })
+    await db.at('2026-11-30T20:00:00Z')
+    await db.as(fam.parents.Pat)
+    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await db.q(`update chores set due_date='2026-12-05' where id=$1`, [c])
+    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await db.asAdmin()
+    expect((await instances(db, c)).map((r) => [r.day, r.status])).toEqual([['2026-12-05', 'open']])
+  })
+})
+
+test('a one-time chore that is already done cannot have its date moved', async () => {
+  await withTx(async (db) => {
+    const fam = await seedFamily(db)
+    const c = await seedChore(db, fam, { repeat: 'once', starts_on: '2026-11-30', due_date: '2026-12-03' })
+    await db.at('2026-11-30T20:00:00Z')
+    await db.as(fam.parents.Pat)
+    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await db.asAdmin()
+    await db.q(`update chore_instances set status='approved', claimed_by=$2 where chore_id=$1`, [c, fam.kids.Maya])
+    await db.as(fam.parents.Pat)
+    expect(await db.err(`update chores set due_date='2026-12-05' where id=$1`, [c])).toMatch(/already_done/)
+  })
+})
+
+test('changing a weekly chore\'s days removes today\'s open instance if today is no longer a chore day', async () => {
+  await withTx(async (db) => {
+    const fam = await seedFamily(db)
+    const c = await seedChore(db, fam, { repeat: 'weekly', weekdays: [1] }) // Mondays
+    await db.at('2026-11-30T20:00:00Z') // Monday
+    await db.as(fam.parents.Pat)
+    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await db.q(`update chores set weekdays='{2}' where id=$1`, [c])
+    await db.asAdmin()
+    expect(await instances(db, c)).toEqual([])
+  })
+})
