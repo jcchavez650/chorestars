@@ -32,7 +32,9 @@
         "npm:recharts@^2.15.4",
         "npm:vite-plugin-pwa@2",
         "npm:vite@^6.4.6",
-        "npm:vitest@^5.1.2"
+        "npm:vitest@^5.1.2",
+        "npm:workbox-core@^7.4.1",
+        "npm:workbox-precaching@^7.4.1"
       ]
     }
   }

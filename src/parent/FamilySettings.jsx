@@ -2,6 +2,7 @@ import { useState } from 'react'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
+import NotifyButton from '../components/NotifyButton.jsx'
 
 // Stars per dollar choices that divide 100 cents evenly.
 const RATES = [1, 2, 4, 5, 10, 20, 25, 50, 100]
@@ -77,6 +78,7 @@ export default function FamilySettings({ extra }) {
         <p className="small muted">Send them this link. It works once and expires in 7 days.</p>
         {invite ? <code style={{ wordBreak: 'break-all' }}>{invite}</code> : <button className="btn" onClick={makeInvite}>Invite a parent</button>}
       </div>
+      <NotifyButton />
       {extra}
     </div>
   )

@@ -7,6 +7,7 @@ import StarBadge from '../components/StarBadge.jsx'
 import KidHome from './KidHome.jsx'
 import Rewards from './Rewards.jsx'
 import History from './History.jsx'
+import NotifyButton from '../components/NotifyButton.jsx'
 
 export default function KidApp() {
   const { me, refresh } = useAuth()
@@ -40,6 +41,7 @@ export default function KidApp() {
         <Route path="history" element={
           <>
             <History me={me} balance={balance} />
+            <div style={{ marginTop: 16 }}><NotifyButton /></div>
             <button className="btn danger" style={{ marginTop: 24, width: '100%' }} onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
           </>
         } />
