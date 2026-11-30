@@ -1,6 +1,54 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Routes, Route } from 'react-router-dom'
+import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
+import TabBar from '../components/TabBar.jsx'
+import StarBadge from '../components/StarBadge.jsx'
+import KidHome from './KidHome.jsx'
+import Rewards from './Rewards.jsx'
+import History from './History.jsx'
 
 export default function KidApp() {
-  const { me } = useAuth()
-  return <main className="screen"><h1>Hi {me?.display_name}!</h1></main>
+  const { me, refresh } = useAuth()
+  const [names, setNames] = useState({})
+  const [balance, setBalance] = useState(null)
+
+  const loadBalance = useCallback(async () => {
+    const all = await api.getBalances()
+    setBalance(all?.[me.user_id] ?? { stars: 0, available: 0, owedCents: 0 })
+  }, [me.user_id])
+
+  useEffect(() => {
+    ;(async () => {
+      const m = await api.listMembers()
+      setNames(Object.fromEntries((m ?? []).map((x) => [x.user_id, x.display_name])))
+    })().catch(() => {})
+    loadBalance().catch(() => {})
+    const off = api.subscribeFamily(me.family_id, () => loadBalance().catch(() => {}))
+    return () => off?.()
+  }, [loadBalance, me.family_id])
+
+  return (
+    <main className="screen">
+      <header className="topbar">
+        <h1>Hi {me.display_name}!</h1>
+        <StarBadge stars={balance?.stars ?? 0} />
+      </header>
+      <Routes>
+        <Route index element={<KidHome me={me} names={names} onChanged={loadBalance} />} />
+        <Route path="rewards" element={<Rewards me={me} balance={balance} onChanged={loadBalance} />} />
+        <Route path="history" element={
+          <>
+            <History me={me} balance={balance} />
+            <button className="btn danger" style={{ marginTop: 24, width: '100%' }} onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+          </>
+        } />
+      </Routes>
+      <TabBar tabs={[
+        { to: '/kid', label: 'Chores', icon: '✅', end: true },
+        { to: '/kid/rewards', label: 'Rewards', icon: '🎁' },
+        { to: '/kid/history', label: 'Me', icon: '⭐' },
+      ]} />
+    </main>
+  )
 }

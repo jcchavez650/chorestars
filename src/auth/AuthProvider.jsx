@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import * as api from '../api/index.js'
 
 const AuthContext = createContext(null)
+export const AuthContextForTests = AuthContext
 
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ loading: true, session: null, me: null })
