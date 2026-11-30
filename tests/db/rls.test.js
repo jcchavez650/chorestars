@@ -120,3 +120,10 @@ test("a kid cannot see a sibling's chores, assignments, or username", async () =
     expect((await db.q('select * from list_members()')).find((m) => m.display_name === 'Leo').username).toBe('leo_secret')
   })
 })
+
+test('anonymous visitors have no privileges on any public table or view', async () => {
+  await withTx(async (db) => {
+    const rows = await db.q(`select distinct table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'`)
+    expect(rows).toEqual([])
+  })
+})

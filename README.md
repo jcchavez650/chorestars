@@ -23,40 +23,35 @@ Design: [`docs/superpowers/specs/2026-11-30-chore-tracker-design.md`](../docs/su
 | `tests/db/` | Database tests (run against a throwaway local Postgres) |
 | `e2e/` | Browser tests |
 
-## One-time setup (owner)
+## Setup status
 
-1. **Create a Supabase project** at supabase.com (the free plan is enough).
-   In *Authentication → Sign In / Providers → Email*, you can turn off "Confirm email"
-   if you don't want parents to confirm their address.
-2. **Push the database and functions** from this folder:
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   npx supabase functions deploy create-kid reset-kid-pin purge-photos send-push
-   ```
-3. **Notification keys.** Generate a key pair with `npx web-push generate-vapid-keys`, then:
-   ```bash
-   npx supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:you@example.com
-   ```
-4. **Let the scheduled jobs call the functions.** In the Supabase SQL editor:
-   ```sql
-   select vault.create_secret('https://<your-project-ref>.supabase.co', 'project_url');
-   select vault.create_secret('<your service role key>', 'service_role_key');
-   ```
-5. **Make a family code** (needed to start a family; hand one to each family you invite):
-   ```sql
-   insert into public.family_creation_codes(code) values ('PICK-A-CODE');
-   ```
-6. **Point the website at Supabase.** In GitHub: *Settings → Secrets and variables → Actions → Variables*, add
-   `CHORE_SUPABASE_URL`, `CHORE_SUPABASE_ANON_KEY`, and `CHORE_VAPID_PUBLIC_KEY` (the public key from step 3).
-   Make sure *Settings → Pages → Source* is "GitHub Actions".
-7. In Supabase *Authentication → URL Configuration*, set the Site URL to
-   `https://<your-github-user>.github.io/<repo>/chore-tracker/`.
+Your Supabase project (`jwjckgwfhpslrhxfrubw`) is already set up:
+database tables and rules, the four server functions, notification keys, the hourly/nightly jobs,
+login settings, and one family code. The website's public Supabase settings are in `.env.production`.
 
-Once this is merged to `main`, the Pages workflow publishes the app at
-`https://<your-github-user>.github.io/<repo>/chore-tracker/`. Kitoz Burger stays at the root.
-Until the variables in step 6 exist, the workflow publishes Kitoz Burger only.
+To set up a **different** Supabase project from scratch:
+
+1. `npx supabase link --project-ref <ref>` then `npx supabase db push`
+2. `npx supabase functions deploy create-kid reset-kid-pin purge-photos send-push`
+3. Notification keys: `npx web-push generate-vapid-keys`, then
+   `npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=https://your-site/ CHORESTARS_CRON_SECRET=<long random string>`
+4. In the SQL editor, store three Vault secrets for the scheduled jobs:
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+   select vault.create_secret('<legacy service_role key>', 'service_role_key');
+   select vault.create_secret('<same CHORESTARS_CRON_SECRET>', 'cron_secret');
+   ```
+5. Make a family code: `insert into public.family_creation_codes(code) values ('PICK-A-CODE');`
+6. Put the project URL, anon key, and VAPID public key in `.env.production`.
+7. In *Authentication → URL Configuration*, set the Site URL to the app's address.
+
+**More family codes** (one per family you invite) — in the Supabase SQL editor:
+```sql
+insert into public.family_creation_codes(code) values ('ANY-CODE-YOU-LIKE');
+```
+
+The app is published by the Pages workflow when changes reach `main`, at
+`https://jcchavez650.github.io/JC-Home/chore-tracker/`. Kitoz Burger stays at the root.
 
 ## Using it
 

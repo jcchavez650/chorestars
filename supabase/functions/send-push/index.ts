@@ -1,6 +1,7 @@
-// Called by database triggers (pg_net) with the service role key: POST { event, row_id }.
+// Called by database triggers (pg_net) with the shared cron secret header: POST { event, row_id }.
 import webpush from 'npm:web-push@3'
 import { cors, json, serviceClient } from '../_shared/http.ts'
+import { hasCronSecret } from '../_shared/cron.ts'
 import { EVENTS, isGone, type PushEvent } from '../_shared/push.ts'
 
 webpush.setVapidDetails(
@@ -11,8 +12,7 @@ webpush.setVapidDetails(
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  const auth = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (auth !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'forbidden' }, 403)
+  if (!hasCronSecret(req, Deno.env.get('CHORESTARS_CRON_SECRET'))) return json({ error: 'forbidden' }, 403)
 
   const { event, row_id } = await req.json().catch(() => ({}))
   if (!EVENTS.includes(event as PushEvent) || typeof row_id !== 'string') return json({ error: 'bad_request' }, 400)

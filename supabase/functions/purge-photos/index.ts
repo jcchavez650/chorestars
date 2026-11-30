@@ -1,12 +1,12 @@
 // Scheduled daily (pg_cron + pg_net). Deletes proof photos 30 days after the chore was decided.
-// Must be called with the service role key.
+// Must be called with the shared cron secret header (see _shared/cron.ts).
 import { cors, json, serviceClient } from '../_shared/http.ts'
+import { hasCronSecret } from '../_shared/cron.ts'
 import { chunk } from '../_shared/batch.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  const auth = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-  if (auth !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'forbidden' }, 403)
+  if (!hasCronSecret(req, Deno.env.get('CHORESTARS_CRON_SECRET'))) return json({ error: 'forbidden' }, 403)
 
   const admin = serviceClient()
   const { data, error } = await admin.rpc('photos_to_purge')
