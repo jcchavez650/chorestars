@@ -79,3 +79,15 @@ test('users manage only their own push subscriptions; clients cannot call notifi
     expect(await db.err(`select * from notification_targets('submission_pending', $1)`, [sub])).toMatch(/permission denied/)
   })
 })
+
+test('push_event maps row changes to notification events', async () => {
+  await withTx(async (db) => {
+    const ev = async (...a) => (await db.one('select push_event($1,$2,$3,$4) as e', a)).e
+    expect(await ev('submissions', 'INSERT', null, 'pending')).toBe('submission_pending')
+    expect(await ev('submissions', 'UPDATE', 'pending', 'approved')).toBe('submission_decided')
+    expect(await ev('submissions', 'UPDATE', 'pending', 'rejected')).toBe('submission_decided')
+    expect(await ev('submissions', 'UPDATE', 'approved', 'approved')).toBeNull()
+    expect(await ev('redemptions', 'INSERT', null, 'pending')).toBe('redemption_pending')
+    expect(await ev('redemptions', 'UPDATE', 'pending', 'declined')).toBe('redemption_decided')
+  })
+})
