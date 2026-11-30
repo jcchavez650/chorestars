@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
@@ -10,6 +10,13 @@ export default function ManageRewards() {
   const [rewards, setRewards] = useState([])
   const [form, setForm] = useState(null)
   const [error, setError] = useState('')
+  const formRef = useRef(null)
+  const editingId = form ? form.id ?? 'new' : null
+
+  // Bring the form into view when it opens, even if the list was scrolled down.
+  useEffect(() => {
+    if (editingId) formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [editingId])
 
   const load = useCallback(async () => setRewards((await api.listRewards()) ?? []), [])
   useEffect(() => { load().catch((err) => setError(friendly(err))) }, [load])
@@ -47,7 +54,7 @@ export default function ManageRewards() {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {form && (
-        <form className="card stack" onSubmit={save}>
+        <form ref={formRef} className="card stack" onSubmit={save} style={{ scrollMarginTop: 16 }}>
           <label>Reward name
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="30 min extra screen time" />
           </label>

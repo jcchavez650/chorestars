@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
@@ -22,7 +22,15 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
   const [c, setC] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const formRef = useRef(null)
+  const nameRef = useRef(null)
   const set = (patch) => setC((cur) => ({ ...cur, ...patch }))
+
+  // Bring the form into view when it opens, even if the list was scrolled down.
+  useEffect(() => {
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    nameRef.current?.focus({ preventScroll: true })
+  }, [])
   const toggleKid = (id) => set({ assignees: c.assignees.includes(id) ? c.assignees.filter((k) => k !== id) : [...c.assignees, id] })
   const toggleDay = (d) => set({ weekdays: c.weekdays.includes(d) ? c.weekdays.filter((x) => x !== d) : [...c.weekdays, d].sort() })
 
@@ -56,9 +64,9 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
   }
 
   return (
-    <form className="card stack" onSubmit={submit}>
+    <form ref={formRef} className="card stack" onSubmit={submit} style={{ scrollMarginTop: 16 }}>
       <label>Chore name
-        <input value={c.title} onChange={(e) => set({ title: e.target.value })} placeholder="Make bed" />
+        <input ref={nameRef} value={c.title} onChange={(e) => set({ title: e.target.value })} placeholder="Make bed" />
       </label>
       <div>
         <div className="small muted" style={{ fontWeight: 700 }}>Icon</div>
@@ -164,7 +172,7 @@ export default function ManageChores() {
         {!editing && <button className="btn small primary" onClick={() => setEditing({ ...blank(today), family_id: me.family_id })}>Add a chore</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {editing && <ChoreForm initial={editing} kids={kids} today={today} onSave={save} onCancel={() => setEditing(null)} />}
+      {editing && <ChoreForm key={editing.id ?? "new"} initial={editing} kids={kids} today={today} onSave={save} onCancel={() => setEditing(null)} />}
       {chores?.length === 0 && !editing && <p className="muted">No chores yet. Add the first one!</p>}
       {chores?.map((c) => (
         <div key={c.id} className="card chore">

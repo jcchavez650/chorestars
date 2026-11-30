@@ -115,3 +115,38 @@ test('adding a reward saves it for the family', async () => {
   await userEvent.click(screen.getByRole('button', { name: /save reward/i }))
   expect(api.saveReward).toHaveBeenCalledWith(expect.objectContaining({ family_id: 'f1', title: 'Pick dinner', stars: 15 }))
 })
+
+test('editing a chore scrolls the form into view and focuses the name', async () => {
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = function () { scrolled(this) }
+  api.listChores.mockResolvedValue([{ id: 'c1', family_id: 'f1', title: 'Trash', emoji: '🗑', stars: 3, time_of_day: null, repeat: 'weekly',
+    weekdays: [2], due_date: null, starts_on: '2026-11-01', active: true, assignees: ['leo'] }])
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
+  const name = screen.getByLabelText(/chore name/i)
+  expect(name).toHaveValue('Trash')
+  expect(scrolled).toHaveBeenCalledWith(name.closest('form'))
+  expect(name).toHaveFocus()
+})
+
+test('editing a reward scrolls the form into view', async () => {
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = function () { scrolled(this) }
+  api.listRewards.mockResolvedValue([{ id: 'r1', title: 'Movie time', emoji: '🎬', stars: 100 }])
+  renderAs(PAT, <ManageRewards />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
+  expect(scrolled).toHaveBeenCalledWith(screen.getByLabelText(/reward name/i).closest('form'))
+})
+
+test('tapping Edit on another chore while the form is open switches the form to that chore', async () => {
+  Element.prototype.scrollIntoView = () => {}
+  const base = { family_id: 'f1', emoji: '🗑', stars: 3, time_of_day: null, repeat: 'daily', weekdays: null, due_date: null,
+    starts_on: '2026-11-01', active: true, assignees: ['leo'] }
+  api.listChores.mockResolvedValue([{ ...base, id: 'c1', title: 'Trash' }, { ...base, id: 'c2', title: 'Vacuum' }])
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  const edits = await screen.findAllByRole('button', { name: /^edit$/i })
+  await userEvent.click(edits[0])
+  expect(screen.getByLabelText(/chore name/i)).toHaveValue('Trash')
+  await userEvent.click(edits[1])
+  expect(screen.getByLabelText(/chore name/i)).toHaveValue('Vacuum')
+})
