@@ -1,0 +1,25 @@
+// Scheduled daily (pg_cron + pg_net). Deletes proof photos 30 days after the chore was decided.
+// Must be called with the service role key.
+import { cors, json, serviceClient } from '../_shared/http.ts'
+import { chunk } from '../_shared/batch.ts'
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  const auth = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  if (auth !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'forbidden' }, 403)
+
+  const admin = serviceClient()
+  const { data, error } = await admin.rpc('photos_to_purge')
+  if (error) return json({ error: error.message }, 500)
+  const rows = (data ?? []) as { submission_id: string; photo_path: string }[]
+
+  let purged = 0
+  for (const batch of chunk(rows, 100)) {
+    const { error: rmError } = await admin.storage.from('proofs').remove(batch.map((r) => r.photo_path))
+    if (rmError) return json({ error: rmError.message, purged }, 500)
+    const { error: markError } = await admin.rpc('mark_photos_purged', { ids: batch.map((r) => r.submission_id) })
+    if (markError) return json({ error: markError.message, purged }, 500)
+    purged += batch.length
+  }
+  return json({ purged })
+})
