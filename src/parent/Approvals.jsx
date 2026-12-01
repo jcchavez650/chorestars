@@ -5,8 +5,10 @@ import { friendly } from '../lib/errors.js'
 import { formatCents } from '../lib/format.js'
 import { localToday } from '../lib/time.js'
 import DayChores from './DayChores.jsx'
+import { useT } from '../i18n/index.jsx'
 
 function Photo({ path }) {
+  const { t } = useT()
   const [url, setUrl] = useState(null)
   useEffect(() => {
     let live = true
@@ -14,10 +16,11 @@ function Photo({ path }) {
     return () => { live = false }
   }, [path])
   if (!path) return null
-  return url ? <img className="photo" src={url} alt="Proof photo" /> : <div className="photo" aria-hidden="true" style={{ height: 200 }} />
+  return url ? <img className="photo" src={url} alt={t('approvals.proofPhoto')} /> : <div className="photo" aria-hidden="true" style={{ height: 200 }} />
 }
 
 function SubmissionCard({ s, name, onDecided }) {
+  const { t } = useT()
   const [sendingBack, setSendingBack] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -31,7 +34,7 @@ function SubmissionCard({ s, name, onDecided }) {
       await api.decideSubmission(s.id, approve, approve ? null : note.trim())
       onDecided()
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
       setBusy(false)
     }
   }
@@ -51,18 +54,18 @@ function SubmissionCard({ s, name, onDecided }) {
       {error && <p className="error" role="alert">{error}</p>}
       {sendingBack ? (
         <>
-          <label>What needs fixing?
+          <label>{t('approvals.whatToFix')}
             <input value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
           </label>
           <div className="row">
-            <button className="btn small danger" disabled={busy || !note.trim()} onClick={() => decide(false)}>Send it back</button>
-            <button className="btn small" onClick={() => setSendingBack(false)}>Cancel</button>
+            <button className="btn small danger" disabled={busy || !note.trim()} onClick={() => decide(false)}>{t('approvals.sendItBack')}</button>
+            <button className="btn small" onClick={() => setSendingBack(false)}>{t('common.cancel')}</button>
           </div>
         </>
       ) : (
         <div className="grid2">
-          <button className="btn ok" disabled={busy} onClick={() => decide(true)}>Approve</button>
-          <button className="btn" disabled={busy} onClick={() => setSendingBack(true)}>Send back</button>
+          <button className="btn ok" disabled={busy} onClick={() => decide(true)}>{t('approvals.approve')}</button>
+          <button className="btn" disabled={busy} onClick={() => setSendingBack(true)}>{t('approvals.sendBack')}</button>
         </div>
       )}
     </div>
@@ -71,6 +74,7 @@ function SubmissionCard({ s, name, onDecided }) {
 
 export default function Approvals() {
   const { me } = useAuth()
+  const { t } = useT()
   const today = localToday(me.family.timezone)
   const [subs, setSubs] = useState(null)
   const [requests, setRequests] = useState([])
@@ -95,7 +99,7 @@ export default function Approvals() {
       setRefreshKey((k) => k + 1)
       setError('')
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
       setSubs((cur) => cur ?? [])
     }
   }, [me.family_id, today])
@@ -107,7 +111,7 @@ export default function Approvals() {
   }, [load, me.family_id])
 
   const kids = members.filter((m) => m.role === 'kid')
-  const nameOf = (id) => members.find((m) => m.user_id === id)?.display_name ?? 'Someone'
+  const nameOf = (id) => members.find((m) => m.user_id === id)?.display_name ?? t('approvals.someone')
 
   async function act(fn) {
     setError('')
@@ -115,7 +119,7 @@ export default function Approvals() {
       await fn()
       await load()
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     }
   }
 
@@ -125,43 +129,43 @@ export default function Approvals() {
     <div className="stack">
       {error && <p className="error" role="alert">{error}</p>}
 
-      <h2>Photos to check</h2>
-      {subs === null && <p className="muted">Loading…</p>}
-      {subs?.length === 0 && <p className="muted">All caught up. ✨</p>}
+      <h2>{t('approvals.photos')}</h2>
+      {subs === null && <p className="muted">{t('common.loading')}</p>}
+      {subs?.length === 0 && <p className="muted">{t('approvals.caughtUp')}</p>}
       {subs?.map((s) => <SubmissionCard key={s.id} s={s} name={nameOf(s.kid_id)} onDecided={load} />)}
 
-      {requests.length > 0 && <h2>Requests</h2>}
+      {requests.length > 0 && <h2>{t('approvals.requests')}</h2>}
       {requests.map((r) => (
         <div key={r.id} className="card stack">
           <div className="row spread">
             <div>
-              <div className="title">{r.kind === 'cash' ? `Cash out ${formatCents(r.cents)}` : r.title}</div>
+              <div className="title">{r.kind === 'cash' ? t('approvals.cashOutAmount', { amount: formatCents(r.cents) }) : r.title}</div>
               <div className="small muted">{nameOf(r.kid_id)} · <span className="stars">{r.stars}⭐</span></div>
             </div>
           </div>
           <div className="grid2">
-            <button className="btn ok" onClick={() => act(() => api.decideRedemption(r.id, true))}>Approve</button>
-            <button className="btn" onClick={() => act(() => api.decideRedemption(r.id, false))}>Decline</button>
+            <button className="btn ok" onClick={() => act(() => api.decideRedemption(r.id, true))}>{t('approvals.approve')}</button>
+            <button className="btn" onClick={() => act(() => api.decideRedemption(r.id, false))}>{t('approvals.decline')}</button>
           </div>
         </div>
       ))}
 
-      {owed.length > 0 && <h2>Money owed</h2>}
+      {owed.length > 0 && <h2>{t('approvals.moneyOwed')}</h2>}
       {owed.map((k) => {
         const cents = balances[k.user_id].owedCents
         return (
           <div key={k.user_id} className="card row spread">
-            <span><b>{k.display_name}</b> is owed {formatCents(cents)}</span>
+            <span>{t('approvals.isOwed', { name: k.display_name, amount: formatCents(cents) })}</span>
             <button className="btn small ok" onClick={() => {
-              if (window.confirm(`Mark ${formatCents(cents)} as paid to ${k.display_name}?`)) act(() => api.markPaid(k.user_id))
+              if (window.confirm(t('approvals.confirmPaid', { amount: formatCents(cents), name: k.display_name }))) act(() => api.markPaid(k.user_id))
             }}>
-              Mark paid {formatCents(cents)}
+              {t('approvals.markPaid', { amount: formatCents(cents) })}
             </button>
           </div>
         )
       })}
 
-      <h2>Chores by day</h2>
+      <h2>{t('approvals.choresByDay')}</h2>
       <DayChores today={today} kids={kids} nameOf={nameOf} refreshKey={refreshKey} onChanged={load} />
     </div>
   )

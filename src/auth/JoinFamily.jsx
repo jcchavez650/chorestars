@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { friendly } from '../lib/errors.js'
 import { useAuth } from './AuthProvider.jsx'
+import { useT } from '../i18n/index.jsx'
 
 export default function JoinFamily() {
   const params = useParams()
@@ -12,6 +13,7 @@ export default function JoinFamily() {
   const [busy, setBusy] = useState(false)
   const { refresh } = useAuth()
   const navigate = useNavigate()
+  const { t } = useT()
 
   async function submit(e) {
     e.preventDefault()
@@ -22,7 +24,7 @@ export default function JoinFamily() {
       await refresh()
       navigate('/', { replace: true })
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     } finally {
       setBusy(false)
     }
@@ -30,16 +32,16 @@ export default function JoinFamily() {
 
   return (
     <main className="screen center">
-      <h1>Join a family</h1>
+      <h1>{t('join.title')}</h1>
       <form className="stack" onSubmit={submit}>
-        <label>Invite code
+        <label>{t('join.code')}
           <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" required />
         </label>
-        <label>Your name
+        <label>{t('createFamily.yourName')}
           <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy}>Join family</button>
+        <button className="btn primary" disabled={busy}>{t('join.submit')}</button>
       </form>
     </main>
   )

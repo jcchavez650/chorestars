@@ -7,27 +7,32 @@ import JoinFamily from './auth/JoinFamily.jsx'
 import KidApp from './kid/KidApp.jsx'
 import ParentApp from './parent/ParentApp.jsx'
 import * as api from './api/index.js'
+import { I18nProvider, LanguageToggle, useT } from './i18n/index.jsx'
 
 function Welcome() {
+  const { t } = useT()
   return (
     <main className="screen center">
       <h1 className="logo">⭐ ChoreStars</h1>
-      <p className="muted">Do chores. Earn stars. Get rewards.</p>
-      <Link className="btn primary" to="/login">I'm a parent</Link>
-      <Link className="btn" to="/kid-login">I'm a kid</Link>
+      <p className="muted">{t('app.tagline')}</p>
+      <Link className="btn primary" to="/login">{t('app.imParent')}</Link>
+      <Link className="btn" to="/kid-login">{t('app.imKid')}</Link>
+      <LanguageToggle />
     </main>
   )
 }
 
 function NoFamily() {
   const { refresh } = useAuth()
+  const { t } = useT()
   return (
     <main className="screen center">
       <h1 className="logo">⭐ ChoreStars</h1>
-      <p className="muted">You're signed in. Next, set up your family.</p>
-      <Link className="btn primary" to="/create-family">Start a new family</Link>
-      <Link className="btn" to="/join">Join with an invite</Link>
-      <button className="btn danger" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+      <p className="muted">{t('app.signedInNext')}</p>
+      <Link className="btn primary" to="/create-family">{t('app.startFamily')}</Link>
+      <Link className="btn" to="/join">{t('app.joinInvite')}</Link>
+      <button className="btn danger" onClick={async () => { await api.signOut(); await refresh() }}>{t('common.signOut')}</button>
+      <LanguageToggle />
     </main>
   )
 }
@@ -54,7 +59,8 @@ function NeedsSession({ children }) {
 
 function Routed() {
   const { loading } = useAuth()
-  if (loading) return <main className="screen center"><p className="muted">Loading…</p></main>
+  const { t } = useT()
+  if (loading) return <main className="screen center"><p className="muted">{t('common.loading')}</p></main>
   return (
     <Routes>
       <Route path="/" element={<Home />} />
@@ -70,11 +76,23 @@ function Routed() {
   )
 }
 
+/** Language follows the signed-in person; their choice is saved to their account. */
+function WithLanguage({ children }) {
+  const { me, refresh } = useAuth()
+  const save = async (lang) => {
+    await api.setMyLanguage(lang)
+    await refresh()
+  }
+  return <I18nProvider me={me} saveLanguage={save}>{children}</I18nProvider>
+}
+
 export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
-        <Routed />
+        <WithLanguage>
+          <Routed />
+        </WithLanguage>
       </AuthProvider>
     </HashRouter>
   )

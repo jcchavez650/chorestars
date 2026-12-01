@@ -3,22 +3,25 @@ import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import { formatTime } from '../lib/format.js'
-import { localToday, DAY_LETTERS } from '../lib/time.js'
+import { localToday } from '../lib/time.js'
+import { useT } from '../i18n/index.jsx'
 
 const EMOJIS = ['🛏', '🪥', '🍽', '🧺', '🗑', '🧹', '🐶', '📚', '🎹', '🌱', '🚗', '🧸', '🍳', '🧽', '⭐']
-const REPEAT_LABEL = { daily: 'Every day', weekly: 'Certain days', once: 'One time' }
+const REPEATS = ['daily', 'weekly', 'once']
+const DAYS = [0, 1, 2, 3, 4, 5, 6]
 
 function blank(today) {
   return { title: '', emoji: '⭐', stars: 1, time_of_day: '', repeat: 'daily', weekdays: [], due_date: '', starts_on: today, assignees: [] }
 }
 
-function describe(c) {
-  if (c.repeat === 'daily') return 'Every day'
-  if (c.repeat === 'weekly') return c.weekdays.map((d) => DAY_LETTERS[d]).join(', ')
-  return `Once, due ${c.due_date}`
+function describe(c, t) {
+  if (c.repeat === 'daily') return t('repeat.daily')
+  if (c.repeat === 'weekly') return c.weekdays.map((d) => t(`day.${d}`)).join(', ')
+  return t('chores.onceDue', { date: c.due_date })
 }
 
 export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
+  const { t } = useT()
   const [c, setC] = useState(initial)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -37,11 +40,11 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
   async function submit(e) {
     e.preventDefault()
     const stars = Number.parseInt(c.stars, 10)
-    if (!c.title.trim()) return setError('Give the chore a name')
-    if (!Number.isInteger(stars) || stars < 1) return setError('Stars must be 1 or more')
-    if (c.assignees.length === 0) return setError('Pick at least one kid')
-    if (c.repeat === 'weekly' && c.weekdays.length === 0) return setError('Pick at least one day')
-    if (c.repeat === 'once' && (!c.due_date || c.due_date < today)) return setError('Pick a due date from today on')
+    if (!c.title.trim()) return setError(t('chores.errName'))
+    if (!Number.isInteger(stars) || stars < 1) return setError(t('common.errStars'))
+    if (c.assignees.length === 0) return setError(t('chores.errKid'))
+    if (c.repeat === 'weekly' && c.weekdays.length === 0) return setError(t('chores.errDay'))
+    if (c.repeat === 'once' && (!c.due_date || c.due_date < today)) return setError(t('chores.errDue'))
     setError('')
     setBusy(true)
     try {
@@ -58,57 +61,57 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
         starts_on: c.starts_on,
       }, c.assignees)
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
       setBusy(false)
     }
   }
 
   return (
     <form ref={formRef} className="card stack" onSubmit={submit} style={{ scrollMarginTop: 16 }}>
-      <label>Chore name
-        <input ref={nameRef} value={c.title} onChange={(e) => set({ title: e.target.value })} placeholder="Make bed" />
+      <label>{t('chores.name')}
+        <input ref={nameRef} value={c.title} onChange={(e) => set({ title: e.target.value })} placeholder={t('chores.namePh')} />
       </label>
       <div>
-        <div className="small muted" style={{ fontWeight: 700 }}>Icon</div>
+        <div className="small muted" style={{ fontWeight: 700 }}>{t('common.icon')}</div>
         <div className="toggles">
           {EMOJIS.map((em) => (
-            <button key={em} type="button" className={c.emoji === em ? 'toggle on' : 'toggle'} aria-pressed={c.emoji === em} aria-label={`Icon ${em}`} onClick={() => set({ emoji: em })}>{em}</button>
+            <button key={em} type="button" className={c.emoji === em ? 'toggle on' : 'toggle'} aria-pressed={c.emoji === em} aria-label={t('common.iconFor', { emoji: em })} onClick={() => set({ emoji: em })}>{em}</button>
           ))}
         </div>
       </div>
       <div className="grid2">
-        <label>Stars
+        <label>{t('common.stars')}
           <input type="number" min="1" inputMode="numeric" value={c.stars} onChange={(e) => set({ stars: e.target.value })} />
         </label>
-        <label>Time (optional)
+        <label>{t('chores.time')}
           <input type="time" value={c.time_of_day ?? ''} onChange={(e) => set({ time_of_day: e.target.value })} />
         </label>
       </div>
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="small muted" style={{ fontWeight: 700 }}>Repeats</legend>
+        <legend className="small muted" style={{ fontWeight: 700 }}>{t('chores.repeats')}</legend>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          {Object.entries(REPEAT_LABEL).map(([key, label]) => (
+          {REPEATS.map((key) => (
             <label key={key} className="row" style={{ flexDirection: 'row', fontWeight: 600 }}>
-              <input type="radio" name="repeat" checked={c.repeat === key} onChange={() => set({ repeat: key })} style={{ minHeight: 0 }} /> {label}
+              <input type="radio" name="repeat" checked={c.repeat === key} onChange={() => set({ repeat: key })} style={{ minHeight: 0 }} /> {t(`repeat.${key}`)}
             </label>
           ))}
         </div>
         {c.repeat === 'weekly' && (
           <div className="toggles">
-            {DAY_LETTERS.map((d, i) => (
-              <button key={d} type="button" className={c.weekdays.includes(i) ? 'toggle on' : 'toggle'} aria-pressed={c.weekdays.includes(i)} onClick={() => toggleDay(i)}>{d}</button>
+            {DAYS.map((i) => (
+              <button key={i} type="button" className={c.weekdays.includes(i) ? 'toggle on' : 'toggle'} aria-pressed={c.weekdays.includes(i)} onClick={() => toggleDay(i)}>{t(`day.${i}`)}</button>
             ))}
           </div>
         )}
         {c.repeat === 'once' && (
-          <label>Due date
+          <label>{t('chores.dueDate')}
             <input type="date" min={today} value={c.due_date ?? ''} onChange={(e) => set({ due_date: e.target.value })} />
           </label>
         )}
       </fieldset>
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small muted" style={{ fontWeight: 700 }}>
-          Who does it? {c.assignees.length > 1 && <span className="pill">Shared: first one to send a photo gets it</span>}
+          {t('chores.who')} {c.assignees.length > 1 && <span className="pill">{t('chores.sharedHint')}</span>}
         </legend>
         <div className="toggles">
           {kids.map((k) => (
@@ -118,12 +121,12 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
             </label>
           ))}
         </div>
-        {kids.length === 0 && <p className="small muted">Add a kid first (Family tab).</p>}
+        {kids.length === 0 && <p className="small muted">{t('chores.addKidFirst')}</p>}
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
-        <button className="btn primary" disabled={busy}>Save chore</button>
-        <button className="btn" type="button" onClick={onCancel}>Cancel</button>
+        <button className="btn primary" disabled={busy}>{t('chores.save')}</button>
+        <button className="btn" type="button" onClick={onCancel}>{t('common.cancel')}</button>
       </div>
     </form>
   )
@@ -131,6 +134,7 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
 
 export default function ManageChores() {
   const { me } = useAuth()
+  const { t } = useT()
   const today = localToday(me.family.timezone)
   const [chores, setChores] = useState(null)
   const [kids, setKids] = useState([])
@@ -144,7 +148,7 @@ export default function ManageChores() {
   }, [])
 
   useEffect(() => {
-    load().catch((err) => setError(friendly(err)))
+    load().catch((err) => setError(friendly(err, t)))
   }, [load])
 
   async function save(chore, assignees) {
@@ -154,12 +158,12 @@ export default function ManageChores() {
   }
 
   async function remove(c) {
-    if (!window.confirm(`Delete "${c.title}"? Past history is kept.`)) return
+    if (!window.confirm(t('chores.confirmDelete', { title: c.title }))) return
     try {
       await api.deactivateChore(c.id)
       await load()
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     }
   }
 
@@ -168,25 +172,25 @@ export default function ManageChores() {
   return (
     <div className="stack">
       <div className="row spread">
-        <h2>Chores</h2>
-        {!editing && <button className="btn small primary" onClick={() => setEditing({ ...blank(today), family_id: me.family_id })}>Add a chore</button>}
+        <h2>{t('nav.choresTitle')}</h2>
+        {!editing && <button className="btn small primary" onClick={() => setEditing({ ...blank(today), family_id: me.family_id })}>{t('chores.add')}</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {editing && <ChoreForm key={editing.id ?? "new"} initial={editing} kids={kids} today={today} onSave={save} onCancel={() => setEditing(null)} />}
-      {chores?.length === 0 && !editing && <p className="muted">No chores yet. Add the first one!</p>}
+      {chores?.length === 0 && !editing && <p className="muted">{t('chores.none')}</p>}
       {chores?.map((c) => (
         <div key={c.id} className="card chore">
           <span className="emoji" aria-hidden="true">{c.emoji}</span>
           <div className="body">
             <div className="title">{c.title} <span className="stars small">{c.stars}⭐</span></div>
             <div className="small muted">
-              {describe(c)}{c.time_of_day && ` · ${formatTime(c.time_of_day)}`} · {c.assignees.map(nameOf).join(', ')}
-              {c.assignees.length > 1 && ' (shared)'}
+              {describe(c, t)}{c.time_of_day && ` · ${formatTime(c.time_of_day)}`} · {c.assignees.map(nameOf).join(', ')}
+              {c.assignees.length > 1 && t('chores.sharedSuffix')}
             </div>
           </div>
           <div className="stack">
-            <button className="btn small" onClick={() => setEditing({ ...c, time_of_day: c.time_of_day?.slice(0, 5) ?? '', weekdays: c.weekdays ?? [], due_date: c.due_date ?? '' })}>Edit</button>
-            <button className="btn small danger" onClick={() => remove(c)}>Delete</button>
+            <button className="btn small" onClick={() => setEditing({ ...c, time_of_day: c.time_of_day?.slice(0, 5) ?? '', weekdays: c.weekdays ?? [], due_date: c.due_date ?? '' })}>{t('common.edit')}</button>
+            <button className="btn small danger" onClick={() => remove(c)}>{t('common.delete')}</button>
           </div>
         </div>
       ))}

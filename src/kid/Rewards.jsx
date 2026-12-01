@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../api/index.js'
 import { friendly } from '../lib/errors.js'
 import { formatCents } from '../lib/format.js'
+import { useT } from '../i18n/index.jsx'
 
 export default function Rewards({ me, balance, onChanged }) {
+  const { t } = useT()
   const [rewards, setRewards] = useState([])
   const [pending, setPending] = useState([])
   const [cashStars, setCashStars] = useState('')
@@ -19,7 +21,7 @@ export default function Rewards({ me, balance, onChanged }) {
   }, [])
 
   useEffect(() => {
-    load().catch((err) => setError(friendly(err)))
+    load().catch((err) => setError(friendly(err, t)))
   }, [load])
 
   async function ask(fn) {
@@ -27,12 +29,12 @@ export default function Rewards({ me, balance, onChanged }) {
     setError('')
     try {
       await fn()
-      setMsg('Sent! A parent will check it soon.')
+      setMsg(t('rewards.sent'))
       setCashStars('')
       await load()
       onChanged?.()
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     }
   }
 
@@ -41,12 +43,12 @@ export default function Rewards({ me, balance, onChanged }) {
 
   return (
     <div className="stack">
-      <p className="muted">You can spend <b className="stars">{available}⭐</b></p>
+      <p className="muted">{t('rewards.canSpend')} <b className="stars">{available}⭐</b></p>
       {msg && <p className="banner">{msg}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
-      <h2>Rewards</h2>
-      {rewards.length === 0 && <p className="muted">No rewards yet. Ask a parent to add some!</p>}
+      <h2>{t('nav.rewards')}</h2>
+      {rewards.length === 0 && <p className="muted">{t('rewards.none')}</p>}
       {rewards.map((r) => (
         <div key={r.id} className="card chore">
           <span className="emoji" aria-hidden="true">{r.emoji}</span>
@@ -54,27 +56,27 @@ export default function Rewards({ me, balance, onChanged }) {
             <div className="title">{r.title}</div>
             <div className="stars small">{r.stars}⭐</div>
           </div>
-          <button className="btn small primary" aria-label={`Get ${r.title}`} disabled={r.stars > available}
+          <button className="btn small primary" aria-label={t('rewards.getFor', { title: r.title })} disabled={r.stars > available}
             onClick={() => ask(() => api.requestRedemption('reward', r.id))}>
-            Get it
+            {t('rewards.getIt')}
           </button>
         </div>
       ))}
 
-      <h2>Cash out</h2>
+      <h2>{t('rewards.cashOut')}</h2>
       <div className="card stack">
-        <label>Stars to cash out
+        <label>{t('rewards.starsToCash')}
           <input type="number" inputMode="numeric" min="1" max={available} value={cashStars} onChange={(e) => setCashStars(e.target.value)} />
         </label>
         {Number.isInteger(cash) && cash > 0 && <p className="small muted">= {formatCents(cash * rate)}</p>}
         <button className="btn ok" disabled={!cashValid} onClick={() => ask(() => api.requestRedemption('cash', null, cash))}>
-          Cash out
+          {t('rewards.cashOut')}
         </button>
       </div>
 
       {pending.length > 0 && (
         <>
-          <h2>Waiting on a parent</h2>
+          <h2>{t('rewards.waiting')}</h2>
           {pending.map((p) => (
             <div key={p.id} className="card row spread">
               <span>{p.title}{p.cents ? ` (${formatCents(p.cents)})` : ''}</span>

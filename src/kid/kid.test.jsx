@@ -133,3 +133,15 @@ test('next week can be viewed too', async () => {
   expect(screen.getByText('Coming up')).toBeInTheDocument()
   expect(api.listInstances).toHaveBeenCalledWith('2026-11-29', '2026-12-12')
 })
+
+test('a kid whose language is Spanish sees the screen in Spanish', async () => {
+  const { I18nProvider } = await import('../i18n/index.jsx')
+  api.listInstances.mockResolvedValue([inst({ status: 'pending', claimed_by: 'maya' })])
+  const me = { ...MAYA, language: 'es' }
+  renderAs(me, <I18nProvider me={me}><KidApp /></I18nProvider>, { route: '/kid' })
+  expect(await screen.findByRole('heading', { name: '¡Hola Maya!' })).toBeInTheDocument()
+  expect(await screen.findByText('Esperando a papá o mamá')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /premios/i })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /próxima semana/i })).toBeInTheDocument()
+  expect(screen.getByText('Make bed')).toBeInTheDocument() // chore names stay as typed
+})

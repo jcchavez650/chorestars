@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import * as api from '../api/index.js'
 import { friendly } from '../lib/errors.js'
+import { useT } from '../i18n/index.jsx'
 
 const ACTIONS = {
-  done: { label: 'Mark done', from: ['open', 'missed', 'pending'] },
-  excuse: { label: 'Excuse', from: ['open', 'missed'] },
-  undo: { label: 'Undo', from: ['approved'] },
+  done: { label: 'actions.done', from: ['open', 'missed', 'pending'] },
+  excuse: { label: 'actions.excuse', from: ['open', 'missed'] },
+  undo: { label: 'actions.undo', from: ['approved'] },
 }
 
 /**
@@ -13,6 +14,7 @@ const ACTIONS = {
  * kids: [{ user_id, display_name }] — used for the "who did it" picker on shared chores.
  */
 export default function InstanceActions({ instance, kids, onDone }) {
+  const { t } = useT()
   const [action, setAction] = useState(null)
   const [kid, setKid] = useState('')
   const [note, setNote] = useState('')
@@ -36,7 +38,7 @@ export default function InstanceActions({ instance, kids, onDone }) {
       setKid('')
       onDone?.()
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     } finally {
       setBusy(false)
     }
@@ -49,7 +51,7 @@ export default function InstanceActions({ instance, kids, onDone }) {
       <div className="row" style={{ flexWrap: 'wrap' }}>
         {available.map(([key, a]) => (
           <button key={key} type="button" className={key === 'undo' ? 'btn small danger' : 'btn small'} onClick={() => setAction(key)}>
-            {a.label}
+            {t(a.label)}
           </button>
         ))}
       </div>
@@ -58,23 +60,23 @@ export default function InstanceActions({ instance, kids, onDone }) {
 
   return (
     <div className="stack">
-      <b>{ACTIONS[action].label}: {instance.title}</b>
+      <b>{t(ACTIONS[action].label)}: {instance.title}</b>
       {needsKid && (
-        <label>Who did it?
+        <label>{t('actions.whoDidIt')}
           <select value={kid} onChange={(e) => setKid(e.target.value)}>
-            <option value="">Pick a kid…</option>
+            <option value="">{t('actions.pickKid')}</option>
             {assigneeKids.map((k) => <option key={k.user_id} value={k.user_id}>{k.display_name}</option>)}
           </select>
         </label>
       )}
-      <label>Note (optional)
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={action === 'excuse' ? 'Sick, away…' : ''} />
+      <label>{t('actions.note')}
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={action === 'excuse' ? t('actions.notePh') : ''} />
       </label>
-      {action === 'undo' && <p className="small muted">The {instance.stars}⭐ will be taken back.</p>}
+      {action === 'undo' && <p className="small muted">{t('actions.takenBack', { n: instance.stars })}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
-        <button type="button" className="btn small primary" disabled={busy || (needsKid && !kid)} onClick={confirm}>Confirm</button>
-        <button type="button" className="btn small" onClick={() => { setAction(null); setError('') }}>Cancel</button>
+        <button type="button" className="btn small primary" disabled={busy || (needsKid && !kid)} onClick={confirm}>{t('actions.confirm')}</button>
+        <button type="button" className="btn small" onClick={() => { setAction(null); setError('') }}>{t('common.cancel')}</button>
       </div>
     </div>
   )

@@ -1,24 +1,26 @@
 import SubmitPhoto from './SubmitPhoto.jsx'
 import { formatTime } from '../lib/format.js'
+import { useT } from '../i18n/index.jsx'
 
-function statusFor(inst, me, names, canSubmit, isPast) {
+function statusFor(inst, me, names, canSubmit, isPast, t) {
   const takenByOther = inst.claimed_by && inst.claimed_by !== me.user_id
   if (takenByOther && (inst.status === 'pending' || inst.status === 'approved')) {
-    return { pill: '', text: `Taken by ${names[inst.claimed_by] ?? 'someone'}` }
+    return { pill: '', text: t('chore.takenBy', { name: names[inst.claimed_by] ?? t('chore.someone') }) }
   }
   switch (inst.status) {
-    case 'approved': return { pill: 'ok', text: 'Done ✓' }
-    case 'pending': return { pill: 'warn', text: 'Waiting on parent' }
-    case 'missed': return { pill: 'bad', text: 'Missed' }
-    case 'excused': return { pill: '', text: 'Excused' }
+    case 'approved': return { pill: 'ok', text: t('chore.done') }
+    case 'pending': return { pill: 'warn', text: t('chore.waitingParent') }
+    case 'missed': return { pill: 'bad', text: t('chore.missed') }
+    case 'excused': return { pill: '', text: t('chore.excused') }
     default:
       if (canSubmit) return null
-      return isPast ? { pill: 'bad', text: 'Missed' } : { pill: '', text: 'Coming up' }
+      return isPast ? { pill: 'bad', text: t('chore.missed') } : { pill: '', text: t('chore.comingUp') }
   }
 }
 
 export default function ChoreRow({ inst, me, names, canSubmit, isPast, busy, error, rejectedNote, onPhoto }) {
-  const status = statusFor(inst, me, names, canSubmit, isPast)
+  const { t } = useT()
+  const status = statusFor(inst, me, names, canSubmit, isPast, t)
   const shared = inst.assignees.length > 1
   const done = inst.status === 'approved' || inst.status === 'excused'
   return (
@@ -28,11 +30,11 @@ export default function ChoreRow({ inst, me, names, canSubmit, isPast, busy, err
         <div className="title">{inst.title}</div>
         <div className="small muted">
           {inst.time_of_day && <>{formatTime(inst.time_of_day)} · </>}
-          {shared && <>Shared · </>}
-          {!inst.recurring && <>Due {inst.day.slice(5)} · </>}
+          {shared && <>{t('chore.shared')} · </>}
+          {!inst.recurring && <>{t('chore.due', { date: inst.day.slice(5) })} · </>}
           <span className="stars">{inst.stars}⭐</span>
         </div>
-        {rejectedNote && inst.status === 'open' && <div className="small error">Sent back: {rejectedNote}</div>}
+        {rejectedNote && inst.status === 'open' && <div className="small error">{t('chore.sentBack', { note: rejectedNote })}</div>}
         {error && <div className="small error" role="alert">{error}</div>}
       </div>
       {status ? (

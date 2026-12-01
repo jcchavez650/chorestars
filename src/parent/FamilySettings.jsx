@@ -3,6 +3,7 @@ import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import NotifyButton from '../components/NotifyButton.jsx'
+import { useT } from '../i18n/index.jsx'
 
 // Stars per dollar choices that divide 100 cents evenly.
 const RATES = [1, 2, 4, 5, 10, 20, 25, 50, 100]
@@ -17,6 +18,7 @@ function timezones() {
 
 export default function FamilySettings({ extra }) {
   const { me, refresh } = useAuth()
+  const { t } = useT()
   const fam = me.family
   const [name, setName] = useState(fam.name)
   const [tz, setTz] = useState(fam.timezone)
@@ -32,9 +34,9 @@ export default function FamilySettings({ extra }) {
     try {
       await api.updateFamily(me.family_id, { name: name.trim() || fam.name, timezone: tz, cents_per_star: 100 / Number(perDollar) })
       await refresh()
-      setMsg('Saved.')
+      setMsg(t('family.saved'))
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     }
   }
 
@@ -45,7 +47,7 @@ export default function FamilySettings({ extra }) {
       const base = `${window.location.origin}${window.location.pathname}`
       setInvite(`${base}#/join/${code}`)
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     }
   }
 
@@ -53,30 +55,30 @@ export default function FamilySettings({ extra }) {
 
   return (
     <div className="stack">
-      <h2>Family</h2>
+      <h2>{t('family.title')}</h2>
       <form className="card stack" onSubmit={save}>
-        <label>Family name
+        <label>{t('family.name')}
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label>Time zone
+        <label>{t('family.tz')}
           <select value={tz} onChange={(e) => setTz(e.target.value)}>
             {!zones.includes(tz) && <option value={tz}>{tz}</option>}
             {zones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
           </select>
         </label>
-        <label>Stars per dollar
+        <label>{t('family.rate')}
           <select value={perDollar} onChange={(e) => setPerDollar(e.target.value)}>
-            {RATES.map((r) => <option key={r} value={String(r)}>{r} stars = $1</option>)}
+            {RATES.map((r) => <option key={r} value={String(r)}>{t('family.rateOption', { n: r })}</option>)}
           </select>
         </label>
         {msg && <p className="small banner">{msg}</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary">Save settings</button>
+        <button className="btn primary">{t('family.save')}</button>
       </form>
       <div className="card stack">
-        <b>Add another parent</b>
-        <p className="small muted">Send them this link. It works once and expires in 7 days.</p>
-        {invite ? <code style={{ wordBreak: 'break-all' }}>{invite}</code> : <button className="btn" onClick={makeInvite}>Invite a parent</button>}
+        <b>{t('family.addParent')}</b>
+        <p className="small muted">{t('family.inviteHint')}</p>
+        {invite ? <code style={{ wordBreak: 'break-all' }}>{invite}</code> : <button className="btn" onClick={makeInvite}>{t('family.invite')}</button>}
       </div>
       <NotifyButton />
       {extra}

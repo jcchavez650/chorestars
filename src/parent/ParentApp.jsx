@@ -3,6 +3,7 @@ import { Routes, Route } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import TabBar from '../components/TabBar.jsx'
+import { LanguageToggle, useT } from '../i18n/index.jsx'
 import Approvals from './Approvals.jsx'
 import ManageChores from './ManageChores.jsx'
 import ManageKids from './ManageKids.jsx'
@@ -12,6 +13,7 @@ import Dashboard from './Dashboard.jsx'
 
 export default function ParentApp() {
   const { me, refresh } = useAuth()
+  const { t } = useT()
   const [waiting, setWaiting] = useState(0)
 
   const loadCount = useCallback(async () => {
@@ -39,15 +41,16 @@ export default function ParentApp() {
             <ManageKids />
             <ManageRewards />
             <FamilySettings />
-            <button className="btn danger" onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+            <div className="card stack"><LanguageToggle /></div>
+            <button className="btn danger" onClick={async () => { await api.signOut(); await refresh() }}>{t('common.signOut')}</button>
           </div>
         } />
       </Routes>
       <TabBar tabs={[
-        { to: '/parent', label: 'Approvals', icon: '📥', badge: waiting, end: true },
-        { to: '/parent/dashboard', label: 'Progress', icon: '📈' },
-        { to: '/parent/chores', label: 'Chores', icon: '🧹' },
-        { to: '/parent/settings', label: 'Family', icon: '⚙️' },
+        { to: '/parent', label: t('nav.approvals'), icon: '📥', badge: waiting, end: true },
+        { to: '/parent/dashboard', label: t('nav.progress'), icon: '📈' },
+        { to: '/parent/chores', label: t('nav.chores'), icon: '🧹' },
+        { to: '/parent/settings', label: t('nav.family'), icon: '⚙️' },
       ]} />
     </main>
   )

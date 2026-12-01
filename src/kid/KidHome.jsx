@@ -4,10 +4,12 @@ import { compressImage } from '../lib/image.js'
 import { friendly } from '../lib/errors.js'
 import { addDays, localToday, weekDays } from '../lib/time.js'
 import { previewsFor } from '../lib/schedule.js'
+import { useT } from '../i18n/index.jsx'
 import WeekStrip from './WeekStrip.jsx'
 import ChoreRow from './ChoreRow.jsx'
 
 export default function KidHome({ me, names, onChanged }) {
+  const { t } = useT()
   const today = localToday(me.family.timezone)
   const thisWeek = useMemo(() => weekDays(today), [today])
   const nextWeek = useMemo(() => weekDays(addDays(today, 7)), [today])
@@ -33,7 +35,7 @@ export default function KidHome({ me, names, onChanged }) {
       setChores(ch ?? [])
       setLoadError('')
     } catch (err) {
-      setLoadError(friendly(err))
+      setLoadError(friendly(err, t))
       setInstances((cur) => cur ?? [])
     }
   }, [me.family_id, today, thisWeek, nextWeek])
@@ -53,7 +55,7 @@ export default function KidHome({ me, names, onChanged }) {
       setRowState((s) => ({ ...s, [inst.id]: { busy: false, error: '' } }))
       onChanged?.()
     } catch (err) {
-      setRowState((s) => ({ ...s, [inst.id]: { busy: false, error: friendly(err) } }))
+      setRowState((s) => ({ ...s, [inst.id]: { busy: false, error: friendly(err, t) } }))
     }
   }
 
@@ -67,8 +69,8 @@ export default function KidHome({ me, names, onChanged }) {
 
   return (
     <>
-      <div className="grid2" style={{ marginBottom: 8 }} role="group" aria-label="Pick a week">
-        {['This week', 'Next week'].map((label, i) => (
+      <div className="grid2" style={{ marginBottom: 8 }} role="group" aria-label={t('week.pick')}>
+        {[t('week.this'), t('week.next')].map((label, i) => (
           <button key={label} type="button" className={week === i ? 'btn small primary' : 'btn small'} aria-pressed={week === i}
             onClick={() => { setWeek(i); setSelected(i === 0 ? today : nextWeek[0]) }}>
             {label}
@@ -78,9 +80,9 @@ export default function KidHome({ me, names, onChanged }) {
       <WeekStrip days={days} selected={selected} today={today} onSelect={setSelected} />
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {instances === null ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t('common.loading')}</p>
       ) : visible.length === 0 ? (
-        <p className="muted center">No chores {selected === today ? 'today' : 'this day'}. 🎉</p>
+        <p className="muted center">{selected === today ? t('kid.noChoresToday') : t('kid.noChoresDay')}</p>
       ) : (
         <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {visible.map((inst) => {

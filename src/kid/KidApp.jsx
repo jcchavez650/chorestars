@@ -8,9 +8,11 @@ import KidHome from './KidHome.jsx'
 import Rewards from './Rewards.jsx'
 import History from './History.jsx'
 import NotifyButton from '../components/NotifyButton.jsx'
+import { LanguageToggle, useT } from '../i18n/index.jsx'
 
 export default function KidApp() {
   const { me, refresh } = useAuth()
+  const { t } = useT()
   const [names, setNames] = useState({})
   const [balance, setBalance] = useState(null)
 
@@ -32,7 +34,7 @@ export default function KidApp() {
   return (
     <main className="screen">
       <header className="topbar">
-        <h1>Hi {me.display_name}!</h1>
+        <h1>{t('kid.hi', { name: me.display_name })}</h1>
         <StarBadge stars={balance?.stars ?? 0} />
       </header>
       <Routes>
@@ -42,14 +44,15 @@ export default function KidApp() {
           <>
             <History me={me} balance={balance} />
             <div style={{ marginTop: 16 }}><NotifyButton /></div>
-            <button className="btn danger" style={{ marginTop: 24, width: '100%' }} onClick={async () => { await api.signOut(); await refresh() }}>Sign out</button>
+            <div className="card stack" style={{ marginTop: 16 }}><LanguageToggle /></div>
+            <button className="btn danger" style={{ marginTop: 24, width: '100%' }} onClick={async () => { await api.signOut(); await refresh() }}>{t('common.signOut')}</button>
           </>
         } />
       </Routes>
       <TabBar tabs={[
-        { to: '/kid', label: 'Chores', icon: '✅', end: true },
-        { to: '/kid/rewards', label: 'Rewards', icon: '🎁' },
-        { to: '/kid/history', label: 'Me', icon: '⭐' },
+        { to: '/kid', label: t('nav.chores'), icon: '✅', end: true },
+        { to: '/kid/rewards', label: t('nav.rewards'), icon: '🎁' },
+        { to: '/kid/history', label: t('nav.me'), icon: '⭐' },
       ]} />
     </main>
   )

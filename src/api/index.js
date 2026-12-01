@@ -67,13 +67,16 @@ export async function getMe() {
   const session = await getSession()
   if (!session) return null
   const row = await q(
-    supabase.from('members').select('user_id, family_id, role, display_name, avatar, families(name, timezone, cents_per_star)')
+    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, families(name, timezone, cents_per_star)')
       .eq('user_id', session.user.id).maybeSingle(),
   )
   if (!row) return null
   const { families, ...me } = row
   return { ...me, family: families }
 }
+
+/** Save the signed-in person's language ('en' or 'es'). */
+export const setMyLanguage = (lang) => rpc('set_my_language', { lang })
 
 // ---------- family ----------
 export const createFamily = (code, familyName, displayName, tz) =>

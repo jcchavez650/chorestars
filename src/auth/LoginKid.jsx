@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { friendly } from '../lib/errors.js'
 import { useAuth } from './AuthProvider.jsx'
+import { LanguageToggle, useT } from '../i18n/index.jsx'
 
 export default function LoginKid() {
   const [username, setUsername] = useState('')
@@ -11,6 +12,7 @@ export default function LoginKid() {
   const [busy, setBusy] = useState(false)
   const { refresh } = useAuth()
   const navigate = useNavigate()
+  const { t } = useT()
 
   async function submit(e) {
     e.preventDefault()
@@ -21,7 +23,7 @@ export default function LoginKid() {
       await refresh()
       navigate('/', { replace: true })
     } catch (err) {
-      setError(friendly(err))
+      setError(friendly(err, t))
     } finally {
       setBusy(false)
     }
@@ -29,18 +31,19 @@ export default function LoginKid() {
 
   return (
     <main className="screen center">
-      <h1 className="logo">⭐ Hi there!</h1>
+      <h1 className="logo">{t('kidLogin.hi')}</h1>
       <form className="stack" onSubmit={submit}>
-        <label>Username
+        <label>{t('kidLogin.username')}
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="username" required />
         </label>
-        <label>PIN
+        <label>{t('kidLogin.pin')}
           <input value={pin} onChange={(e) => setPin(e.target.value)} type="password" inputMode="numeric" autoComplete="current-password" required />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy}>Let's go!</button>
+        <button className="btn primary" disabled={busy}>{t('kidLogin.go')}</button>
       </form>
-      <Link to="/" className="small">Back</Link>
+      <Link to="/" className="small">{t('common.back')}</Link>
+      <LanguageToggle />
     </main>
   )
 }
