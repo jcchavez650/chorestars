@@ -19,7 +19,7 @@ function statusLabel(i, nameOf, t) {
 }
 
 function Group({ label, title, list, kids, nameOf, onDone }) {
-  const { t } = useT()
+  const { t, name } = useT()
   return (
     <section className="card stack" aria-label={label}>
       <h3 style={{ margin: 0 }}>{title}</h3>
@@ -29,7 +29,7 @@ function Group({ label, title, list, kids, nameOf, onDone }) {
         return (
           <div key={i.id} className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
             <div className="row spread">
-              <span><span aria-hidden="true">{i.emoji}</span> <b>{i.title}</b> <span className="small stars">{i.stars}⭐</span></span>
+              <span><span aria-hidden="true">{i.emoji}</span> <b>{name(i)}</b> <span className="small stars">{i.stars}⭐</span></span>
               <span className={`pill ${s.pill}`}>{s.text}</span>
             </div>
             {!i.preview && <InstanceActions instance={i} kids={kids} onDone={onDone} />}

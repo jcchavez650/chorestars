@@ -5,7 +5,7 @@ import { formatCents } from '../lib/format.js'
 import { useT } from '../i18n/index.jsx'
 
 export default function Rewards({ me, balance, onChanged }) {
-  const { t } = useT()
+  const { t, name } = useT()
   const [rewards, setRewards] = useState([])
   const [pending, setPending] = useState([])
   const [cashStars, setCashStars] = useState('')
@@ -53,10 +53,10 @@ export default function Rewards({ me, balance, onChanged }) {
         <div key={r.id} className="card chore">
           <span className="emoji" aria-hidden="true">{r.emoji}</span>
           <div className="body">
-            <div className="title">{r.title}</div>
+            <div className="title">{name(r)}</div>
             <div className="stars small">{r.stars}⭐</div>
           </div>
-          <button className="btn small primary" aria-label={t('rewards.getFor', { title: r.title })} disabled={r.stars > available}
+          <button className="btn small primary" aria-label={t('rewards.getFor', { title: name(r) })} disabled={r.stars > available}
             onClick={() => ask(() => api.requestRedemption('reward', r.id))}>
             {t('rewards.getIt')}
           </button>
@@ -79,7 +79,7 @@ export default function Rewards({ me, balance, onChanged }) {
           <h2>{t('rewards.waiting')}</h2>
           {pending.map((p) => (
             <div key={p.id} className="card row spread">
-              <span>{p.title}{p.cents ? ` (${formatCents(p.cents)})` : ''}</span>
+              <span>{p.kind === 'cash' ? t('rewards.cashOut') : name(p)}{p.cents ? ` (${formatCents(p.cents)})` : ''}</span>
               <span className="pill warn">{p.stars}⭐</span>
             </div>
           ))}

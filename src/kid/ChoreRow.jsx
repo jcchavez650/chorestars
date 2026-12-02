@@ -19,7 +19,7 @@ function statusFor(inst, me, names, canSubmit, isPast, t) {
 }
 
 export default function ChoreRow({ inst, me, names, canSubmit, isPast, busy, error, rejectedNote, onPhoto }) {
-  const { t } = useT()
+  const { t, name } = useT()
   const status = statusFor(inst, me, names, canSubmit, isPast, t)
   const shared = inst.assignees.length > 1
   const done = inst.status === 'approved' || inst.status === 'excused'
@@ -27,7 +27,7 @@ export default function ChoreRow({ inst, me, names, canSubmit, isPast, busy, err
     <li className={done ? 'card chore done' : 'card chore'}>
       <span className="emoji" aria-hidden="true">{inst.emoji}</span>
       <div className="body">
-        <div className="title">{inst.title}</div>
+        <div className="title">{name(inst)}</div>
         <div className="small muted">
           {inst.time_of_day && <>{formatTime(inst.time_of_day)} · </>}
           {shared && <>{t('chore.shared')} · </>}
@@ -40,7 +40,7 @@ export default function ChoreRow({ inst, me, names, canSubmit, isPast, busy, err
       {status ? (
         <span className={`pill ${status.pill}`}>{status.text}</span>
       ) : (
-        <SubmitPhoto title={inst.title} busy={busy} onPhoto={onPhoto} />
+        <SubmitPhoto title={name(inst)} busy={busy} onPhoto={onPhoto} />
       )}
     </li>
   )

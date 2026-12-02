@@ -147,7 +147,7 @@ export async function photoUrl(path) {
 export async function listPendingSubmissions() {
   return q(
     supabase.from('submissions')
-      .select('*, chore_instances(title, emoji, stars, day)')
+      .select('*, chore_instances(title, title_es, emoji, stars, day)')
       .eq('status', 'pending').order('created_at'),
   )
 }

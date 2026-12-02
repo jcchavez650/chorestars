@@ -61,7 +61,7 @@ export function mostMissed(instances, kid, from, to) {
     if (!inRange(i.day, from, to)) continue
     const o = outcomeFor(i, kid)
     if (o === 'skip') continue
-    const row = byChore.get(i.chore_id) ?? { title: i.title, missed: 0, total: 0 }
+    const row = byChore.get(i.chore_id) ?? { title: i.title, title_es: i.title_es, missed: 0, total: 0 }
     row.total++
     if (o === 'missed') row.missed++
     byChore.set(i.chore_id, row)

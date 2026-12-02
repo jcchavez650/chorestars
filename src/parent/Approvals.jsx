@@ -19,8 +19,8 @@ function Photo({ path }) {
   return url ? <img className="photo" src={url} alt={t('approvals.proofPhoto')} /> : <div className="photo" aria-hidden="true" style={{ height: 200 }} />
 }
 
-function SubmissionCard({ s, name, onDecided }) {
-  const { t } = useT()
+function SubmissionCard({ s, name: kidName, onDecided }) {
+  const { t, name } = useT()
   const [sendingBack, setSendingBack] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -45,8 +45,8 @@ function SubmissionCard({ s, name, onDecided }) {
         <div className="row">
           <span className="emoji" aria-hidden="true">{ci.emoji}</span>
           <div>
-            <div className="title">{ci.title}</div>
-            <div className="small muted">{name} · <span className="stars">{ci.stars}⭐</span></div>
+            <div className="title">{name(ci)}</div>
+            <div className="small muted">{kidName} · <span className="stars">{ci.stars}⭐</span></div>
           </div>
         </div>
       </div>
@@ -74,7 +74,7 @@ function SubmissionCard({ s, name, onDecided }) {
 
 export default function Approvals() {
   const { me } = useAuth()
-  const { t } = useT()
+  const { t, name } = useT()
   const today = localToday(me.family.timezone)
   const [subs, setSubs] = useState(null)
   const [requests, setRequests] = useState([])
@@ -139,7 +139,7 @@ export default function Approvals() {
         <div key={r.id} className="card stack">
           <div className="row spread">
             <div>
-              <div className="title">{r.kind === 'cash' ? t('approvals.cashOutAmount', { amount: formatCents(r.cents) }) : r.title}</div>
+              <div className="title">{r.kind === 'cash' ? t('approvals.cashOutAmount', { amount: formatCents(r.cents) }) : name(r)}</div>
               <div className="small muted">{nameOf(r.kid_id)} · <span className="stars">{r.stars}⭐</span></div>
             </div>
           </div>

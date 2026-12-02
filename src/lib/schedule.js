@@ -14,7 +14,7 @@ export function previewsFor(chores, instances, day) {
   return chores
     .filter((c) => occursOn(c, day) && !existing.has(c.id))
     .map((c) => ({
-      id: `preview-${c.id}-${day}`, chore_id: c.id, title: c.title, emoji: c.emoji, stars: c.stars, time_of_day: c.time_of_day,
+      id: `preview-${c.id}-${day}`, chore_id: c.id, title: c.title, title_es: c.title_es ?? null, emoji: c.emoji, stars: c.stars, time_of_day: c.time_of_day,
       day, window_start: day, status: 'open', claimed_by: null, recurring: true, assignees: c.assignees, preview: true,
     }))
 }

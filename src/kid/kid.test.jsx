@@ -145,3 +145,22 @@ test('a kid whose language is Spanish sees the screen in Spanish', async () => {
   expect(screen.getByRole('button', { name: /próxima semana/i })).toBeInTheDocument()
   expect(screen.getByText('Make bed')).toBeInTheDocument() // chore names stay as typed
 })
+
+test('a Spanish-speaking kid sees Spanish chore and reward names, falling back to English', async () => {
+  const { I18nProvider } = await import('../i18n/index.jsx')
+  api.listInstances.mockResolvedValue([inst({ title: 'Make bed', title_es: 'Tender la cama' }), inst({ title: 'Feed the dog' })])
+  api.listRewards.mockResolvedValue([{ id: 'r1', title: 'Ice cream', title_es: 'Helado', emoji: '🍦', stars: 3 }])
+  const me = { ...MAYA, language: 'es' }
+  renderAs(me, <I18nProvider me={me}><KidApp /></I18nProvider>, { route: '/kid' })
+  expect(await screen.findByText('Tender la cama')).toBeInTheDocument()
+  expect(screen.getByLabelText('Enviar foto de Tender la cama')).toBeInTheDocument()
+  expect(screen.getByText('Feed the dog')).toBeInTheDocument()
+  expect(screen.queryByText('Make bed')).not.toBeInTheDocument()
+})
+
+test('an English-speaking kid still sees the English name', async () => {
+  api.listInstances.mockResolvedValue([inst({ title: 'Make bed', title_es: 'Tender la cama' })])
+  renderAs(MAYA, <KidApp />, { route: '/kid' })
+  expect(await screen.findByText('Make bed')).toBeInTheDocument()
+  expect(screen.queryByText('Tender la cama')).not.toBeInTheDocument()
+})

@@ -8,7 +8,7 @@ const EMOJIS = ['🎁', '📱', '🎮', '🍕', '🍦', '🎬', '🛝', '🧸', 
 
 export default function ManageRewards() {
   const { me } = useAuth()
-  const { t } = useT()
+  const { t, name } = useT()
   const [rewards, setRewards] = useState([])
   const [form, setForm] = useState(null)
   const [error, setError] = useState('')
@@ -29,7 +29,7 @@ export default function ManageRewards() {
     if (!form.title.trim()) return setError(t('rewards.errName'))
     if (!Number.isInteger(stars) || stars < 1) return setError(t('common.errStars'))
     try {
-      await api.saveReward({ ...(form.id ? { id: form.id } : {}), family_id: me.family_id, title: form.title.trim(), emoji: form.emoji, stars })
+      await api.saveReward({ ...(form.id ? { id: form.id } : {}), family_id: me.family_id, title: form.title.trim(), title_es: form.title_es?.trim() || null, emoji: form.emoji, stars })
       setForm(null)
       setError('')
       await load()
@@ -60,6 +60,9 @@ export default function ManageRewards() {
           <label>{t('rewards.name')}
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={t('rewards.namePh')} />
           </label>
+          <label>{t('common.spanishName')}
+            <input value={form.title_es ?? ''} onChange={(e) => setForm({ ...form, title_es: e.target.value })} placeholder={t('rewards.spanishPh')} lang="es" />
+          </label>
           <div className="toggles">
             {EMOJIS.map((em) => (
               <button key={em} type="button" className={form.emoji === em ? 'toggle on' : 'toggle'} aria-label={t('common.iconFor', { emoji: em })} onClick={() => setForm({ ...form, emoji: em })}>{em}</button>
@@ -77,7 +80,7 @@ export default function ManageRewards() {
       {rewards.map((r) => (
         <div key={r.id} className="card chore">
           <span className="emoji" aria-hidden="true">{r.emoji}</span>
-          <div className="body"><div className="title">{r.title}</div><div className="stars small">{r.stars}⭐</div></div>
+          <div className="body"><div className="title">{name(r)}</div><div className="stars small">{r.stars}⭐</div></div>
           <button className="btn small" onClick={() => setForm({ ...r })}>{t('common.edit')}</button>
           <button className="btn small danger" onClick={() => remove(r)}>{t('common.remove')}</button>
         </div>

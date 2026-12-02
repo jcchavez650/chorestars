@@ -15,6 +15,11 @@ export function translate(lang, key, vars) {
   return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : text
 }
 
+/** A chore or reward's name in the given language: the Spanish name when set, else the name as typed. */
+export function localName(item, lang) {
+  return lang === 'es' && item?.title_es ? item.title_es : item?.title
+}
+
 export function initialLanguage({ saved, navLang }) {
   if (saved === 'en' || saved === 'es') return saved
   return (navLang ?? '').toLowerCase().startsWith('es') ? 'es' : 'en'
@@ -37,7 +42,7 @@ function writeSaved(lang) {
 }
 
 const englishT = (key, vars) => translate('en', key, vars)
-const I18nContext = createContext({ lang: 'en', locale: 'en-US', t: englishT, setLanguage: () => {} })
+const I18nContext = createContext({ lang: 'en', locale: 'en-US', t: englishT, name: (item) => localName(item, 'en'), setLanguage: () => {} })
 
 /** me: the signed-in member (or null). saveLanguage(lang): persists a signed-in person's choice. */
 export function I18nProvider({ me, saveLanguage, children }) {
@@ -64,6 +69,7 @@ export function I18nProvider({ me, saveLanguage, children }) {
     lang,
     locale: lang === 'es' ? 'es-US' : 'en-US',
     t: (key, vars) => translate(lang, key, vars),
+    name: (item) => localName(item, lang),
     setLanguage,
   }), [lang, setLanguage])
 

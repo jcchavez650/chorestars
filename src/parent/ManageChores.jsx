@@ -52,6 +52,7 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
         ...(c.id ? { id: c.id } : {}),
         family_id: c.family_id,
         title: c.title.trim(),
+        title_es: c.title_es?.trim() || null,
         emoji: c.emoji,
         stars,
         time_of_day: c.time_of_day || null,
@@ -70,6 +71,9 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
     <form ref={formRef} className="card stack" onSubmit={submit} style={{ scrollMarginTop: 16 }}>
       <label>{t('chores.name')}
         <input ref={nameRef} value={c.title} onChange={(e) => set({ title: e.target.value })} placeholder={t('chores.namePh')} />
+      </label>
+      <label>{t('common.spanishName')}
+        <input value={c.title_es ?? ''} onChange={(e) => set({ title_es: e.target.value })} placeholder={t('chores.spanishPh')} lang="es" />
       </label>
       <div>
         <div className="small muted" style={{ fontWeight: 700 }}>{t('common.icon')}</div>
@@ -134,7 +138,7 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
 
 export default function ManageChores() {
   const { me } = useAuth()
-  const { t } = useT()
+  const { t, name } = useT()
   const today = localToday(me.family.timezone)
   const [chores, setChores] = useState(null)
   const [kids, setKids] = useState([])
@@ -182,7 +186,7 @@ export default function ManageChores() {
         <div key={c.id} className="card chore">
           <span className="emoji" aria-hidden="true">{c.emoji}</span>
           <div className="body">
-            <div className="title">{c.title} <span className="stars small">{c.stars}⭐</span></div>
+            <div className="title">{name(c)} <span className="stars small">{c.stars}⭐</span></div>
             <div className="small muted">
               {describe(c, t)}{c.time_of_day && ` · ${formatTime(c.time_of_day)}`} · {c.assignees.map(nameOf).join(', ')}
               {c.assignees.length > 1 && t('chores.sharedSuffix')}

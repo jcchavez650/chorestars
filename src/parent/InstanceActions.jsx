@@ -14,7 +14,7 @@ const ACTIONS = {
  * kids: [{ user_id, display_name }] — used for the "who did it" picker on shared chores.
  */
 export default function InstanceActions({ instance, kids, onDone }) {
-  const { t } = useT()
+  const { t, name } = useT()
   const [action, setAction] = useState(null)
   const [kid, setKid] = useState('')
   const [note, setNote] = useState('')
@@ -60,7 +60,7 @@ export default function InstanceActions({ instance, kids, onDone }) {
 
   return (
     <div className="stack">
-      <b>{t(ACTIONS[action].label)}: {instance.title}</b>
+      <b>{t(ACTIONS[action].label)}: {name(instance)}</b>
       {needsKid && (
         <label>{t('actions.whoDidIt')}
           <select value={kid} onChange={(e) => setKid(e.target.value)}>

@@ -13,7 +13,7 @@ const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`)
 const WEEKS = 8
 
 function KidDetail({ kid, instances, kids, today, onChanged, onClose }) {
-  const { t, locale } = useT()
+  const { t, locale, name } = useT()
   const from = addDays(today, -13)
   const list = instances
     .filter((i) => i.day >= from && i.window_start <= today && i.assignees.includes(kid.user_id))
@@ -29,7 +29,7 @@ function KidDetail({ kid, instances, kids, today, onChanged, onClose }) {
       {list.map((i) => (
         <div key={i.id} className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
           <div className="row spread">
-            <span><span aria-hidden="true">{i.emoji}</span> <b>{i.title}</b> <span className="small muted">{shortDate(i.day, locale)}</span></span>
+            <span><span aria-hidden="true">{i.emoji}</span> <b>{name(i)}</b> <span className="small muted">{shortDate(i.day, locale)}</span></span>
             <span className="pill">{i.status === 'approved' && i.claimed_by !== kid.user_id ? t('day.doneBy', { name: nameOf(i.claimed_by) }) : t(`status.${i.status}`)}</span>
           </div>
           <InstanceActions instance={i} kids={kids} onDone={onChanged} />
@@ -41,7 +41,7 @@ function KidDetail({ kid, instances, kids, today, onChanged, onClose }) {
 
 export default function Dashboard() {
   const { me } = useAuth()
-  const { t } = useT()
+  const { t, name } = useT()
   const today = localToday(me.family.timezone)
   const [data, setData] = useState(null)
   const [detail, setDetail] = useState(null)
@@ -133,7 +133,7 @@ export default function Dashboard() {
         {kids.every((k) => stats.per[k.user_id].missed.length === 0) && <p className="muted">{t('dash.nothingMissed')}</p>}
         {kids.map((k) => stats.per[k.user_id].missed.map((m) => (
           <div key={`${k.user_id}-${m.title}`} className="row spread">
-            <span><b>{k.display_name}</b>: {m.title}</span>
+            <span><b>{k.display_name}</b>: {name(m)}</span>
             <span className="pill bad">{t('dash.missedOf', { missed: m.missed, total: m.total })}</span>
           </div>
         )))}

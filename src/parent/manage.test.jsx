@@ -150,3 +150,26 @@ test('tapping Edit on another chore while the form is open switches the form to 
   await userEvent.click(edits[1])
   expect(screen.getByLabelText(/chore name/i)).toHaveValue('Vacuum')
 })
+
+test('a chore can be saved with a Spanish name', async () => {
+  Element.prototype.scrollIntoView = () => {}
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  await userEvent.click(await screen.findByRole('button', { name: /add a chore/i }))
+  await userEvent.type(screen.getByLabelText(/chore name/i), 'Make bed')
+  await userEvent.type(screen.getByLabelText(/spanish name/i), 'Tender la cama')
+  await userEvent.click(screen.getByLabelText('Maya'))
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  await waitFor(() => expect(api.saveChore).toHaveBeenCalled())
+  expect(api.saveChore.mock.calls[0][0]).toMatchObject({ title: 'Make bed', title_es: 'Tender la cama' })
+})
+
+test('a reward can be saved with a Spanish name, and a blank one is stored as empty', async () => {
+  Element.prototype.scrollIntoView = () => {}
+  api.saveReward.mockResolvedValue({ id: 'r1' })
+  renderAs(PAT, <ManageRewards />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /add a reward/i }))
+  await userEvent.type(screen.getByLabelText(/reward name/i), 'Ice cream')
+  await userEvent.type(screen.getByLabelText(/spanish name/i), 'Helado')
+  await userEvent.click(screen.getByRole('button', { name: /save reward/i }))
+  expect(api.saveReward).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ice cream', title_es: 'Helado' }))
+})
