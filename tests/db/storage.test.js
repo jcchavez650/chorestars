@@ -34,14 +34,15 @@ test('photos_to_purge returns photos decided more than 30 days ago', async () =>
   await withTx(async (db) => {
     const { fam, instanceId } = await seedToday(db)
     await db.as(fam.kids.Maya)
-    const { id: sub } = await db.one(`select submit_chore($1, 'f/k/a.jpg') as id`, [instanceId])
+    const { p: path } = await db.one('select test_photo() as p')
+    const { id: sub } = await db.one('select submit_chore($1, $2) as id', [instanceId, path])
     await db.as(fam.parents.Pat)
     await db.q('select decide_submission($1, true)', [sub])
     await db.asService()
     await db.at('2026-12-29T20:00:00Z') // 29 days later
     expect(await db.q('select * from photos_to_purge()')).toEqual([])
     await db.at('2026-12-31T20:00:00Z') // 31 days later
-    expect(await db.q('select * from photos_to_purge()')).toEqual([{ submission_id: sub, photo_path: 'f/k/a.jpg' }])
+    expect(await db.q('select * from photos_to_purge()')).toEqual([{ submission_id: sub, photo_path: path }])
     await db.q('select mark_photos_purged($1)', [[sub]])
     expect(await db.q('select * from photos_to_purge()')).toEqual([])
     await db.as(fam.parents.Pat)

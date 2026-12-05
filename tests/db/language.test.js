@@ -19,7 +19,7 @@ test('notifications are written in each recipient\'s language', async () => {
     await db.asAdmin()
     await db.q(`update members set language = 'es' where user_id = $1`, [fam.parents.Pat])
     await db.as(fam.kids.Maya)
-    const { id: sub } = await db.one(`select submit_chore($1, 'p.jpg') as id`, [instanceId])
+    const { id: sub } = await db.one(`select submit_chore($1, test_photo()) as id`, [instanceId])
     await db.asService()
     expect(await db.q(`select title, body from notification_targets('submission_pending', $1)`, [sub])).toEqual([
       { title: 'Maya envió una foto', body: 'Make bed' },
@@ -65,7 +65,7 @@ test('chore instances keep the Spanish name, and Spanish notifications use it', 
     expect(inst).toMatchObject({ title: 'Make bed', title_es: 'Tender la cama' })
     await db.q(`update members set language = 'es' where user_id = $1`, [fam.parents.Pat])
     await db.as(fam.kids.Maya)
-    const { id: sub } = await db.one(`select submit_chore($1, 'p.jpg') as id`, [inst.id])
+    const { id: sub } = await db.one(`select submit_chore($1, test_photo()) as id`, [inst.id])
     await db.asService()
     expect(await db.q(`select body from notification_targets('submission_pending', $1)`, [sub])).toEqual([{ body: 'Tender la cama' }])
   })

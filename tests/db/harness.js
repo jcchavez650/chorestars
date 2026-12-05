@@ -28,6 +28,8 @@ export async function applyMigrations() {
         throw e
       }
     }
+    // Test-only helpers (e.g. test_photo()) go in after the migrations lock functions down.
+    await c.query(fs.readFileSync(path.join(here, 'test-helpers.sql'), 'utf8'))
   } finally {
     await c.end()
   }

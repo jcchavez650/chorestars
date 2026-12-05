@@ -28,7 +28,7 @@ test('mark done on a pending chore approves the pending submission', async () =>
   await withTx(async (db) => {
     const { fam, instanceId } = await seedToday(db)
     await db.as(fam.kids.Maya)
-    const { id: sub } = await db.one(`select submit_chore($1, 'p.jpg') as id`, [instanceId])
+    const { id: sub } = await db.one(`select submit_chore($1, test_photo()) as id`, [instanceId])
     await db.as(fam.parents.Pat)
     await db.q('select override_mark_done($1)', [instanceId])
     await db.asAdmin()
@@ -66,7 +66,7 @@ test('excuse works from open and missed, not from pending', async () => {
   await withTx(async (db) => {
     const { fam, instanceId } = await seedToday(db)
     await db.as(fam.kids.Maya)
-    await db.q(`select submit_chore($1, 'p.jpg')`, [instanceId])
+    await db.q(`select submit_chore($1, test_photo())`, [instanceId])
     await db.as(fam.parents.Pat)
     expect(await db.err('select override_excuse($1)', [instanceId])).toMatch(/invalid_status/)
   })

@@ -9,7 +9,7 @@ async function pendingSubmission(db, extraParent = true) {
     fam.parents.Sam = id
   }
   await db.as(fam.kids.Maya)
-  const { id: sub } = await db.one(`select submit_chore($1, 'p.jpg') as id`, [instanceId])
+  const { id: sub } = await db.one(`select submit_chore($1, test_photo()) as id`, [instanceId])
   return { fam, instanceId, sub }
 }
 

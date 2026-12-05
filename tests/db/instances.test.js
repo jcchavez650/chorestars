@@ -1,5 +1,11 @@
 import { withTx, seedFamily, seedChore } from './harness.js'
 
+// ensure_instances only accepts today or yesterday, so pin the clock to the day being created.
+async function ensureAt(db, fid, day) {
+  await db.at(`${day}T20:00:00Z`)
+  await db.q('select ensure_instances($1, $2)', [fid, day])
+}
+
 const instances = (db, choreId) =>
   db.q('select day::text, window_start::text, status, stars, recurring from chore_instances where chore_id=$1 order by day', [choreId])
 
@@ -8,8 +14,8 @@ test('daily chore gets one instance per day, idempotently', async () => {
     const fam = await seedFamily(db)
     const c = await seedChore(db, fam, { repeat: 'daily', stars: 2 })
     await db.as(fam.kids.Maya)
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
+    await ensureAt(db, fam.familyId, '2026-11-30')
     await db.asAdmin()
     expect(await instances(db, c)).toEqual([
       { day: '2026-11-30', window_start: '2026-11-30', status: 'open', stars: 2, recurring: true },
@@ -22,7 +28,7 @@ test('weekly Tue/Thu chore only on those days', async () => {
     const fam = await seedFamily(db)
     const c = await seedChore(db, fam, { repeat: 'weekly', weekdays: [2, 4] })
     await db.as(fam.parents.Pat)
-    for (const d of ['2026-12-01', '2026-12-02', '2026-12-03']) await db.q(`select ensure_instances($1, $2)`, [fam.familyId, d])
+    for (const d of ['2026-12-01', '2026-12-02', '2026-12-03']) await ensureAt(db, fam.familyId, d)
     await db.asAdmin()
     expect((await instances(db, c)).map((r) => r.day)).toEqual(['2026-12-01', '2026-12-03'])
   })
@@ -35,7 +41,7 @@ test('chores do not occur before starts_on or when inactive', async () => {
     const c2 = await seedChore(db, fam, { title: 'Old' })
     await db.q('update chores set active=false where id=$1', [c2])
     await db.as(fam.parents.Pat)
-    await db.q(`select ensure_instances($1, '2026-12-01')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-12-01')
     await db.asAdmin()
     expect(await instances(db, c1)).toEqual([])
     expect(await instances(db, c2)).toEqual([])
@@ -47,8 +53,8 @@ test('once chore has one instance spanning starts_on..due_date', async () => {
     const fam = await seedFamily(db)
     const c = await seedChore(db, fam, { repeat: 'once', starts_on: '2026-11-30', due_date: '2026-12-06', stars: 5 })
     await db.as(fam.kids.Maya)
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
-    await db.q(`select ensure_instances($1, '2026-12-02')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
+    await ensureAt(db, fam.familyId, '2026-12-02')
     await db.asAdmin()
     expect(await instances(db, c)).toEqual([
       { day: '2026-12-06', window_start: '2026-11-30', status: 'open', stars: 5, recurring: false },
@@ -109,8 +115,8 @@ test('editing chore stars does not change existing instances; deactivate keeps p
     const c = await seedChore(db, fam, { stars: 2 })
     await db.at('2026-12-01T20:00:00Z')
     await db.as(fam.parents.Pat)
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
-    await db.q(`select ensure_instances($1, '2026-12-01')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
+    await ensureAt(db, fam.familyId, '2026-12-01')
     await db.q('update chores set stars=5 where id=$1', [c])
     await db.asAdmin()
     expect((await instances(db, c)).map((r) => r.stars)).toEqual([2, 2])
@@ -130,9 +136,9 @@ test('moving a one-time chore\'s due date replaces its open instance instead of 
     const c = await seedChore(db, fam, { repeat: 'once', starts_on: '2026-11-30', due_date: '2026-12-03' })
     await db.at('2026-11-30T20:00:00Z')
     await db.as(fam.parents.Pat)
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
     await db.q(`update chores set due_date='2026-12-05' where id=$1`, [c])
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
     await db.asAdmin()
     expect((await instances(db, c)).map((r) => [r.day, r.status])).toEqual([['2026-12-05', 'open']])
   })
@@ -144,7 +150,7 @@ test('a one-time chore that is already done cannot have its date moved', async (
     const c = await seedChore(db, fam, { repeat: 'once', starts_on: '2026-11-30', due_date: '2026-12-03' })
     await db.at('2026-11-30T20:00:00Z')
     await db.as(fam.parents.Pat)
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
     await db.asAdmin()
     await db.q(`update chore_instances set status='approved', claimed_by=$2 where chore_id=$1`, [c, fam.kids.Maya])
     await db.as(fam.parents.Pat)
@@ -158,7 +164,7 @@ test('changing a weekly chore\'s days removes today\'s open instance if today is
     const c = await seedChore(db, fam, { repeat: 'weekly', weekdays: [1] }) // Mondays
     await db.at('2026-11-30T20:00:00Z') // Monday
     await db.as(fam.parents.Pat)
-    await db.q(`select ensure_instances($1, '2026-11-30')`, [fam.familyId])
+    await ensureAt(db, fam.familyId, '2026-11-30')
     await db.q(`update chores set weekdays='{2}' where id=$1`, [c])
     await db.asAdmin()
     expect(await instances(db, c)).toEqual([])

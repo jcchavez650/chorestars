@@ -1,6 +1,6 @@
 import { withTx, seedToday, balance } from './harness.js'
 
-const submit = (db, inst, path = 'f/k/p.jpg') => db.one('select submit_chore($1, $2) as id', [inst, path])
+const submit = (db, inst) => db.one('select submit_chore($1, test_photo()) as id', [inst])
 const status = async (db, inst) => {
   await db.asAdmin()
   return db.one('select status, claimed_by from chore_instances where id=$1', [inst])
@@ -31,7 +31,7 @@ test('rejecting reopens the chore and keeps the rejected submission with its not
     expect(await balance(db, fam.kids.Maya)).toBe(0)
     // resubmit same day works
     await db.as(fam.kids.Maya)
-    await submit(db, instanceId, 'f/k/p2.jpg')
+    await submit(db, instanceId)
     expect((await status(db, instanceId)).status).toBe('pending')
   })
 })
