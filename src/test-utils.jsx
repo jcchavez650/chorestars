@@ -9,11 +9,11 @@ export const PAT = { user_id: 'pat', family_id: 'f1', role: 'parent', display_na
 export const MEMBERS = [PAT, MAYA, LEO].map(({ user_id, role, display_name }) => ({ user_id, role, display_name }))
 
 /** Render ui as if mounted at /<first segment>/* in the app (e.g. /kid/*), signed in as `me`. */
-export function renderAs(me, ui, { route = '/' } = {}) {
+export function renderAs(me, ui, { route = '/', refresh = async () => {} } = {}) {
   const base = route.split('/')[1]
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <AuthContextForTests.Provider value={{ loading: false, session: { user: { id: me.user_id } }, me, refresh: async () => {} }}>
+      <AuthContextForTests.Provider value={{ loading: false, session: { user: { id: me.user_id } }, me, refresh }}>
         <Routes><Route path={base ? `/${base}/*` : '/*'} element={ui} /></Routes>
       </AuthContextForTests.Provider>
     </MemoryRouter>,

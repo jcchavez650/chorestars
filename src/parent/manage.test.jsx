@@ -6,6 +6,7 @@ import ManageChores from './ManageChores.jsx'
 import ManageKids from './ManageKids.jsx'
 import FamilySettings from './FamilySettings.jsx'
 import ManageRewards from './ManageRewards.jsx'
+import KitchenPhotos from './KitchenPhotos.jsx'
 import { renderAs, PAT, MEMBERS } from '../test-utils.jsx'
 
 vi.mock('../api/index.js')
@@ -98,6 +99,133 @@ test('choosing 10 stars per dollar saves cents_per_star 10', async () => {
   expect(api.updateFamily).toHaveBeenCalledWith('f1', expect.objectContaining({ cents_per_star: 10 }))
 })
 
+test('parent can search and save a weather location', async () => {
+  api.updateFamily.mockResolvedValue(null)
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ results: [{ name: 'Stockton', admin1: 'California', country: 'United States', latitude: 37.9577, longitude: -121.2908 }] }),
+  })
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.type(await screen.findByLabelText(/weather location/i), 'Stockton')
+  await userEvent.click(screen.getByRole('button', { name: /search/i }))
+  await userEvent.click(await screen.findByRole('button', { name: /Stockton, California/ }))
+  expect(api.updateFamily).toHaveBeenCalledWith('f1', { weather_place: 'Stockton, California', weather_lat: 37.9577, weather_lon: -121.2908 })
+  expect(await screen.findByText(/weather location saved/i)).toBeInTheDocument()
+  globalThis.fetch.mockRestore()
+})
+
+test("shows 'not set up' with a Set up button when there is no kitchen account", async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  expect(await screen.findByText(/not set up/i)).toBeInTheDocument()
+  expect(screen.getByText('Kitchen screen')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /set up kitchen screen/i })).toBeEnabled()
+})
+
+test('set up confirms, creates the account, signs in as kitchen and refreshes', async () => {
+  const calls = []
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockImplementation(async () => { calls.push('create'); return { email: 'k@kitchen.chorestars.invalid', password: 'pw' } })
+  api.signInKitchen.mockImplementation(async () => { calls.push('signIn') })
+  const refresh = vi.fn(async () => { calls.push('refresh') })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings', refresh })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/this device becomes the kitchen screen/i))
+  await waitFor(() => expect(refresh).toHaveBeenCalled())
+  expect(api.signInKitchen).toHaveBeenCalledWith('k@kitchen.chorestars.invalid', 'pw')
+  expect(calls).toEqual(['create', 'signIn', 'refresh'])
+  confirm.mockRestore()
+})
+
+test('declining the set up confirm does nothing', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(api.createKitchen).not.toHaveBeenCalled()
+  confirm.mockRestore()
+})
+
+test("set up drops this device's push subscription before signing in as kitchen", async () => {
+  const calls = []
+  const sub = { endpoint: 'https://push.example/1', unsubscribe: vi.fn(async () => { calls.push('unsubscribe') }) }
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => sub } }) },
+  })
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockImplementation(async () => { calls.push('create'); return { email: 'e', password: 'p' } })
+  api.deletePushSubscription.mockImplementation(async () => { calls.push('deleteRow') })
+  api.signInKitchen.mockImplementation(async () => { calls.push('signIn') })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const refresh = vi.fn(async () => {})
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings', refresh })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  await waitFor(() => expect(refresh).toHaveBeenCalled())
+  expect(api.deletePushSubscription).toHaveBeenCalledWith('https://push.example/1')
+  expect(calls).toEqual(['create', 'unsubscribe', 'deleteRow', 'signIn'])
+  delete navigator.serviceWorker
+  confirm.mockRestore()
+})
+
+test('a push cleanup failure does not block kitchen set up', async () => {
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    get: () => ({ get ready() { return Promise.reject(new Error('no sw')) } }),
+  })
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockResolvedValue({ email: 'e', password: 'p' })
+  api.signInKitchen.mockResolvedValue(null)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const refresh = vi.fn(async () => {})
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings', refresh })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  await waitFor(() => expect(refresh).toHaveBeenCalled())
+  expect(api.signInKitchen).toHaveBeenCalled()
+  delete navigator.serviceWorker
+  confirm.mockRestore()
+})
+
+test('the Set up button is disabled while the request is in flight', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  let release
+  api.createKitchen.mockReturnValue(new Promise((r) => { release = r }))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(screen.getByRole('button', { name: /set up kitchen screen/i })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /set up kitchen screen/i }))
+  expect(api.createKitchen).toHaveBeenCalledTimes(1)
+  release({ email: 'e', password: 'p' })
+  confirm.mockRestore()
+})
+
+test('a failed set up shows an error and does not sign in', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockRejectedValue(new Error('boom'))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(api.signInKitchen).not.toHaveBeenCalled()
+  confirm.mockRestore()
+})
+
+test("shows 'set up on <date>' and Remove when one exists, and remove calls removeKitchen after confirm", async () => {
+  api.getKitchenStatus.mockResolvedValueOnce({ user_id: 'k1', created_at: '2026-11-20T18:00:00Z' }).mockResolvedValue(null)
+  api.removeKitchen.mockResolvedValue(undefined)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  expect(await screen.findByText(/set up on .*nov.* 20/i)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /^remove/i }))
+  expect(confirm).toHaveBeenCalled()
+  await waitFor(() => expect(api.removeKitchen).toHaveBeenCalled())
+  expect(await screen.findByText(/not set up/i)).toBeInTheDocument()
+  confirm.mockRestore()
+})
+
 test('invite a parent shows a join link', async () => {
   api.createInvite.mockResolvedValue('ABCD2345')
   renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
@@ -172,4 +300,93 @@ test('a reward can be saved with a Spanish name, and a blank one is stored as em
   await userEvent.type(screen.getByLabelText(/spanish name/i), 'Helado')
   await userEvent.click(screen.getByRole('button', { name: /save reward/i }))
   expect(api.saveReward).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ice cream', title_es: 'Helado' }))
+})
+
+const photo = (o = {}) => ({ id: 'p1', status: 'approved', hidden: false, uploaded_by: 'maya', created_at: '2026-11-30T18:00:00Z', url: 'https://example.invalid/p1.jpg', ...o })
+
+let realtime
+function openPhotos() {
+  api.subscribeFamily.mockImplementation((_f, cb) => { realtime = cb; return () => {} })
+  return renderAs(PAT, <KitchenPhotos />, { route: '/parent/photos' })
+}
+
+test('kitchen photos grid shows who shared each photo', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo(), photo({ id: 'p2', uploaded_by: 'pat' }), photo({ id: 'p3', status: 'declined' })])
+  openPhotos()
+  expect(await screen.findByText('Maya')).toBeInTheDocument()
+  expect(screen.getByText('Pat')).toBeInTheDocument()
+  expect(screen.getAllByRole('img')).toHaveLength(2) // declined photos are not listed
+})
+
+test('hide toggles setPhotoHidden', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo()])
+  api.setPhotoHidden.mockResolvedValue(null)
+  openPhotos()
+  await userEvent.click(await screen.findByRole('button', { name: 'Hide' }))
+  expect(api.setPhotoHidden).toHaveBeenCalledWith('p1', true)
+})
+
+test('a hidden photo offers Show and unhides it', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo({ hidden: true })])
+  api.setPhotoHidden.mockResolvedValue(null)
+  openPhotos()
+  await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+  expect(api.setPhotoHidden).toHaveBeenCalledWith('p1', false)
+})
+
+test('delete confirms then calls deletePhoto', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo()])
+  api.deletePhoto.mockResolvedValue(null)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  openPhotos()
+  const btn = await screen.findByRole('button', { name: 'Delete' })
+  await userEvent.click(btn)
+  expect(api.deletePhoto).not.toHaveBeenCalled()
+  await userEvent.click(btn)
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(api.deletePhoto).toHaveBeenCalledWith('p1')
+})
+
+test('adding three files calls addPhotos with all three', async () => {
+  api.listFamilyPhotos.mockResolvedValue([])
+  api.addPhotos.mockResolvedValue([])
+  openPhotos()
+  const files = ['a', 'b', 'c'].map((n) => new File([n], `${n}.jpg`, { type: 'image/jpeg' }))
+  await userEvent.upload(await screen.findByLabelText('Add photos'), files)
+  await waitFor(() => expect(api.addPhotos).toHaveBeenCalled())
+  expect(api.addPhotos.mock.calls[0][0]).toEqual(files)
+  expect(api.addPhotos.mock.calls[0][1]).toMatchObject({ user_id: 'pat', family_id: 'f1' })
+})
+
+test('a failed file shows its own error and the others still count', async () => {
+  api.listFamilyPhotos.mockResolvedValue([])
+  const files = ['a', 'b'].map((n) => new File([n], `${n}.jpg`, { type: 'image/jpeg' }))
+  api.addPhotos.mockResolvedValue([{ file: files[0] }, { file: files[1], error: new Error('upload_failed') }])
+  openPhotos()
+  await userEvent.upload(await screen.findByLabelText('Add photos'), files)
+  expect(await screen.findByText(/b\.jpg/)).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Upload failed, try again')
+  expect(screen.queryByText(/a\.jpg.*failed/)).not.toBeInTheDocument()
+})
+
+test('Family settings links to the kitchen photos screen', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  expect(await screen.findByRole('link', { name: /kitchen photos/i })).toHaveAttribute('href', '/parent/photos')
+})
+
+test('realtime reloads wait while a batch add is in flight, then reload once', async () => {
+  api.listFamilyPhotos.mockResolvedValue([])
+  let finish
+  api.addPhotos.mockReturnValue(new Promise((r) => { finish = r }))
+  openPhotos()
+  const input = await screen.findByLabelText('Add photos')
+  await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(1))
+  await userEvent.upload(input, [new File(['a'], 'a.jpg', { type: 'image/jpeg' })])
+  realtime(); realtime(); realtime()
+  expect(api.listFamilyPhotos).toHaveBeenCalledTimes(1)
+  finish([{ file: null }])
+  await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(2))
+  realtime()
+  await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(3))
 })

@@ -33,3 +33,15 @@ export async function enablePush({
   await save(sub)
   return 'enabled'
 }
+
+// Drop this device's push subscription (e.g. before it becomes the kitchen tablet). Never throws.
+export async function disablePush({ nav = navigator, remove } = {}) {
+  try {
+    const reg = await nav.serviceWorker?.ready
+    const sub = await reg?.pushManager?.getSubscription()
+    if (!sub) return
+    const endpoint = sub.endpoint
+    await sub.unsubscribe()
+    await remove?.(endpoint)
+  } catch { /* best effort */ }
+}

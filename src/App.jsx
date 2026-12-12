@@ -6,6 +6,7 @@ import CreateFamily from './auth/CreateFamily.jsx'
 import JoinFamily from './auth/JoinFamily.jsx'
 import KidApp from './kid/KidApp.jsx'
 import ParentApp from './parent/ParentApp.jsx'
+import KitchenScreen from './kitchen/KitchenScreen.jsx'
 import * as api from './api/index.js'
 import { I18nProvider, LanguageToggle, useT } from './i18n/index.jsx'
 
@@ -41,7 +42,7 @@ function Home() {
   const { session, me } = useAuth()
   if (!session) return <Welcome />
   if (!me) return <NoFamily />
-  return <Navigate to={me.role === 'kid' ? '/kid' : '/parent'} replace />
+  return <Navigate to={me.role === 'kid' ? '/kid' : me.role === 'kitchen' ? '/kitchen' : '/parent'} replace />
 }
 
 /** Only lets the right role in; everyone else goes back to Home. */
@@ -71,6 +72,7 @@ function Routed() {
       <Route path="/join/:code" element={<NeedsSession><JoinFamily /></NeedsSession>} />
       <Route path="/kid/*" element={<Guard role="kid"><KidApp /></Guard>} />
       <Route path="/parent/*" element={<Guard role="parent"><ParentApp /></Guard>} />
+      <Route path="/kitchen" element={<Guard role="kitchen"><KitchenScreen /></Guard>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

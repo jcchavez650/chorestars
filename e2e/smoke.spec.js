@@ -19,3 +19,10 @@ test('the layout fits a phone screen without sideways scrolling', async ({ page 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 })
+
+test('the kitchen screen route exists and sends a signed-out visitor to the welcome screen', async ({ page }) => {
+  await page.goto('./#/kitchen')
+  await expect(page.getByRole('heading', { name: /chorestars/i })).toBeVisible()
+  await expect(page.getByRole('link', { name: /i'm a kid/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Exit' })).toHaveCount(0)
+})

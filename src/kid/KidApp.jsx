@@ -7,6 +7,7 @@ import StarBadge from '../components/StarBadge.jsx'
 import KidHome from './KidHome.jsx'
 import Rewards from './Rewards.jsx'
 import History from './History.jsx'
+import SharePhotos from './SharePhotos.jsx'
 import NotifyButton from '../components/NotifyButton.jsx'
 import { LanguageToggle, useT } from '../i18n/index.jsx'
 
@@ -40,6 +41,7 @@ export default function KidApp() {
       <Routes>
         <Route index element={<KidHome me={me} names={names} onChanged={loadBalance} />} />
         <Route path="rewards" element={<Rewards me={me} balance={balance} onChanged={loadBalance} />} />
+        <Route path="photos" element={<SharePhotos me={me} />} />
         <Route path="history" element={
           <>
             <History me={me} balance={balance} />
@@ -53,6 +55,7 @@ export default function KidApp() {
         { to: '/kid', label: t('nav.chores'), icon: '✅', end: true },
         { to: '/kid/rewards', label: t('nav.rewards'), icon: '🎁' },
         { to: '/kid/history', label: t('nav.me'), icon: '⭐' },
+        { to: '/kid/photos', label: t('nav.photos'), icon: '📷' },
       ]} />
     </main>
   )

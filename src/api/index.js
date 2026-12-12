@@ -1,7 +1,9 @@
 // Every Supabase call the UI makes lives here, so screens can be tested with this module mocked.
 // Functions return data or throw Error(code), where code is the short code raised by the database
 // (e.g. 'not_enough_stars') or a client-side code ('invalid_login', 'upload_failed', 'network').
-import supabase from '../lib/supabase.js'
+import { createClient } from '@supabase/supabase-js'
+import { prepareAndSend } from '../lib/photos.js'
+import supabase, { url as supabaseUrl, anonKey as supabaseAnonKey } from '../lib/supabase.js'
 
 const KID_EMAIL_DOMAIN = 'kids.chorestars.invalid'
 
@@ -20,8 +22,8 @@ async function q(promise) {
 
 const rpc = (fn, args) => q(supabase.rpc(fn, args))
 
-async function invoke(fn, body) {
-  const { data, error } = await supabase.functions.invoke(fn, { body })
+async function invoke(fn, body, client = supabase) {
+  const { data, error } = await client.functions.invoke(fn, { body })
   if (error) {
     let code = error.message
     try {
@@ -67,7 +69,7 @@ export async function getMe() {
   const session = await getSession()
   if (!session) return null
   const row = await q(
-    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, families(name, timezone, cents_per_star)')
+    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, families(name, timezone, cents_per_star, weather_place, weather_lat, weather_lon)')
       .eq('user_id', session.user.id).maybeSingle(),
   )
   if (!row) return null
@@ -92,6 +94,39 @@ export async function updateFamily(familyId, patch) {
 export const listMembers = () => rpc('list_members')
 export const createKid = (kid) => invoke('create-kid', kid)
 export const resetKidPin = (kidId, pin) => invoke('reset-kid-pin', { kid_id: kidId, pin })
+
+// ---------- kitchen screen account ----------
+export const createKitchen = () => invoke('create-kitchen') // → { email, password }
+export async function removeKitchen() {
+  await invoke('remove-kitchen')
+}
+/**
+ * Leave kitchen mode: the credentials must belong to a parent of `familyId`. Checked on a throwaway client so the
+ * kitchen session stays untouched on any failure. On success the kitchen account is removed and the main client
+ * is signed in as that parent.
+ */
+export async function exitKitchen(email, password, familyId) {
+  const temp = createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  let verified = false
+  try {
+    const { data, error } = await temp.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) fail(error)
+    const member = await q(temp.from('members').select('role, family_id').eq('user_id', data.user.id).maybeSingle())
+    if (member?.role !== 'parent' || member.family_id !== familyId) throw new Error('not_family_parent')
+    verified = true
+    await invoke('remove-kitchen', undefined, temp)
+  } finally {
+    try { await temp.auth.signOut({ scope: 'local' }) } catch { /* throwaway session; nothing to clean up */ }
+  }
+  if (verified) await signInParent(email, password)
+}
+export async function getKitchenStatus() {
+  const rows = await rpc('kitchen_status')
+  return rows?.[0] ?? null
+}
+export async function signInKitchen(email, password) {
+  await q(supabase.auth.signInWithPassword({ email, password }))
+}
 
 // ---------- chores ----------
 export async function listChores() {
@@ -141,6 +176,104 @@ export async function submitChore(instance, blob, me) {
 export async function photoUrl(path) {
   const data = await q(supabase.storage.from('proofs').createSignedUrl(path, 3600))
   return data.signedUrl
+}
+
+// ---------- family photos (kitchen screen) ----------
+export async function familyPhotoUrl(path) {
+  const data = await q(supabase.storage.from('family-photos').createSignedUrl(path, 3600))
+  return data.signedUrl
+}
+
+/** Sign many paths in one call. Returns a Map path -> url; paths that could not be signed are absent. */
+async function signPaths(paths) {
+  if (!paths.length) return new Map()
+  const data = await q(supabase.storage.from('family-photos').createSignedUrls(paths, 3600))
+  return new Map(data.filter((d) => d.signedUrl && !d.error).map((d) => [d.path, d.signedUrl]))
+}
+
+/** Approved, visible family photos with signed URLs (valid 1 h), newest first. The kitchen's RLS shows nothing else. */
+export async function listKitchenPhotos() {
+  const rows = await q(
+    supabase.from('family_photos').select('id, photo_path, created_at')
+      .eq('status', 'approved').eq('hidden', false).order('created_at', { ascending: false }),
+  )
+  const urls = await signPaths(rows.map((r) => r.photo_path))
+  // a file that cannot be signed (just deleted) is skipped
+  return rows.filter((r) => urls.has(r.photo_path)).map((r) => ({ id: r.id, created_at: r.created_at, url: urls.get(r.photo_path) }))
+}
+
+/** Upload a compressed photo to the family bucket and return its path. Throws 'upload_failed'. */
+export async function uploadFamilyPhoto(blob, me) {
+  const path = `${me.family_id}/${me.user_id}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from('family-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new Error('upload_failed')
+  return path
+}
+
+export const addPhotoRow = (path) => rpc('add_photo', { photo_path: path })
+export const sharePhotoRow = (path) => rpc('share_photo', { photo_path: path })
+
+/**
+ * Add several photos one after another. A failed file never stops the rest.
+ * Resolves to [{ file, error? }]; onProgress(index, 'sending' | 'done' | 'error', error?) fires as each file moves along.
+ */
+export async function addPhotos(files, me, onProgress) {
+  const results = []
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.(i, 'sending')
+    try {
+      await prepareAndSend(files[i], me, 'add')
+      results.push({ file: files[i] })
+      onProgress?.(i, 'done')
+    } catch (error) {
+      results.push({ file: files[i], error })
+      onProgress?.(i, 'error', error)
+    }
+  }
+  return results
+}
+
+async function withUrls(rows) {
+  const urls = await signPaths(rows.map((r) => r.photo_path)).catch(() => new Map()) // parents still see placeholders
+  return rows.map(({ photo_path, ...r }) => ({ ...r, url: urls.get(photo_path) ?? null }))
+}
+
+const PHOTO_COLS = 'id, photo_path, status, hidden, uploaded_by, created_at'
+
+/** Every family photo (any status) with a signed URL, newest first. Parents only. */
+export async function listFamilyPhotos() {
+  return withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).order('created_at', { ascending: false })))
+}
+
+/** Photos kids shared that still wait for a decision, oldest first. */
+export async function listPendingPhotos() {
+  return withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).eq('status', 'pending').order('created_at')))
+}
+
+/** The signed-in kid's own shared photos (RLS limits the select to their uploads), newest first. */
+export async function listMyPhotos() {
+  const rows = await withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).order('created_at', { ascending: false })))
+  return rows.map(({ id, status, hidden, created_at, url }) => ({ id, status, hidden, created_at, url }))
+}
+
+/** A kid shares a photo for the kitchen screen; it waits for a parent's approval. Returns the photo id. */
+export const sharePhoto = (file, me) => prepareAndSend(file, me, 'share')
+
+/** How many kid photos wait for a decision. Counts only: no URLs are signed. */
+export async function countPendingPhotos() {
+  const { count, error } = await supabase.from('family_photos').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+  if (error) fail(error)
+  return count ?? 0
+}
+
+export const decidePhoto = (id, approve) => rpc('decide_photo', { photo: id, approve })
+export const setPhotoHidden = (id, hidden) => rpc('set_photo_hidden', { photo: id, hidden })
+
+/** Delete the row first (the RPC returns the file path), then remove the file. */
+export async function deletePhoto(id) {
+  const path = await rpc('delete_photo', { photo: id })
+  // The row is already gone, so a failed file removal only leaves an unreachable orphan: do not report it as a failure.
+  await supabase.storage.from('family-photos').remove([path])
 }
 
 // ---------- approvals and overrides ----------
@@ -211,7 +344,7 @@ export function subscribeFamily(familyId, onChange) {
   // Unique name per subscriber: supabase-js returns an existing channel for a repeated name,
   // and adding listeners to an already-subscribed channel throws (blank screen).
   const channel = supabase.channel(`family-${familyId}-${++channelSeq}`)
-  for (const table of ['chore_instances', 'submissions', 'redemptions']) {
+  for (const table of ['chore_instances', 'submissions', 'redemptions', 'family_photos']) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `family_id=eq.${familyId}` }, onChange)
   }
   channel.subscribe()
@@ -226,4 +359,8 @@ export async function savePushSubscription(sub) {
     { user_id: session.user.id, endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth },
     { onConflict: 'endpoint' },
   ))
+}
+
+export async function deletePushSubscription(endpoint) {
+  await q(supabase.from('push_subscriptions').delete().eq('endpoint', endpoint))
 }

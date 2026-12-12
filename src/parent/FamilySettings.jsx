@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
+import WeatherLocation from './WeatherLocation.jsx'
+import KitchenSetup from './KitchenSetup.jsx'
 import NotifyButton from '../components/NotifyButton.jsx'
 import { useT } from '../i18n/index.jsx'
 
@@ -75,6 +78,13 @@ export default function FamilySettings({ extra }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary">{t('family.save')}</button>
       </form>
+      <WeatherLocation />
+      <KitchenSetup />
+      <div className="card stack">
+        <b>{t('kitchenPhotos.title')}</b>
+        <p className="small muted">{t('kitchenPhotos.linkHint')}</p>
+        <Link className="btn" to="/parent/photos">{t('kitchenPhotos.link')}</Link>
+      </div>
       <div className="card stack">
         <b>{t('family.addParent')}</b>
         <p className="small muted">{t('family.inviteHint')}</p>

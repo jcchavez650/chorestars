@@ -19,6 +19,28 @@ function Photo({ path }) {
   return url ? <img className="photo" src={url} alt={t('approvals.proofPhoto')} /> : <div className="photo" aria-hidden="true" style={{ height: 200 }} />
 }
 
+function SharedPhotoCard({ photo, by, onDecide }) {
+  const { t } = useT()
+  const [busy, setBusy] = useState(false)
+  async function decide(approve) {
+    setBusy(true)
+    await onDecide(photo.id, approve)
+    setBusy(false)
+  }
+  return (
+    <div className="card stack">
+      <div className="small muted">{t('approvals.sharedBy', { name: by })}</div>
+      {photo.url
+        ? <img className="photo" src={photo.url} alt={t('approvals.sharedPhoto')} />
+        : <div className="photo" aria-hidden="true" style={{ height: 200 }} />}
+      <div className="grid2">
+        <button className="btn ok" disabled={busy} onClick={() => decide(true)}>{t('approvals.approve')}</button>
+        <button className="btn" disabled={busy} onClick={() => decide(false)}>{t('approvals.decline')}</button>
+      </div>
+    </div>
+  )
+}
+
 function SubmissionCard({ s, name: kidName, onDecided }) {
   const { t, name } = useT()
   const [sendingBack, setSendingBack] = useState(false)
@@ -78,6 +100,7 @@ export default function Approvals() {
   const today = localToday(me.family.timezone)
   const [subs, setSubs] = useState(null)
   const [requests, setRequests] = useState([])
+  const [sharedPhotos, setSharedPhotos] = useState([])
   const [balances, setBalances] = useState({})
   const [members, setMembers] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
@@ -86,16 +109,18 @@ export default function Approvals() {
   const load = useCallback(async () => {
     try {
       await api.ensureInstances(me.family_id, today)
-      const [s, r, b, m] = await Promise.all([
+      const [s, r, b, m, sp] = await Promise.all([
         api.listPendingSubmissions(),
         api.listRedemptions({ status: 'pending' }),
         api.getBalances(),
         api.listMembers(),
+        Promise.resolve(api.listPendingPhotos()).catch(() => []), // a failing photo query must not hide chores or redemptions
       ])
       setSubs(s ?? [])
       setRequests(r ?? [])
       setBalances(b ?? {})
       setMembers(m ?? [])
+      setSharedPhotos(sp ?? [])
       setRefreshKey((k) => k + 1)
       setError('')
     } catch (err) {
@@ -133,6 +158,9 @@ export default function Approvals() {
       {subs === null && <p className="muted">{t('common.loading')}</p>}
       {subs?.length === 0 && <p className="muted">{t('approvals.caughtUp')}</p>}
       {subs?.map((s) => <SubmissionCard key={s.id} s={s} name={nameOf(s.kid_id)} onDecided={load} />)}
+
+      {sharedPhotos.length > 0 && <h2>{t('approvals.kitchenPhotos')}</h2>}
+      {sharedPhotos.map((p) => <SharedPhotoCard key={p.id} photo={p} by={nameOf(p.uploaded_by)} onDecide={(id, approve) => act(() => api.decidePhoto(id, approve))} />)}
 
       {requests.length > 0 && <h2>{t('approvals.requests')}</h2>}
       {requests.map((r) => (
