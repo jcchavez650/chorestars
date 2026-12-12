@@ -1,4 +1,4 @@
-import { kitchenEmail, randomPassword, replaceKitchen, removeKitchen } from './kitchen.ts'
+import { kitchenEmail, randomPassword, replaceKitchen, removeKitchen } from '../../supabase/functions/_shared/kitchen.ts'
 
 const FAM = '11111111-2222-3333-4444-555555555555'
 
