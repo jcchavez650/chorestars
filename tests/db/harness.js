@@ -89,7 +89,7 @@ export async function withTx(fn) {
 }
 
 /** Seed a family as admin. Returns ids keyed by display name. */
-export async function seedFamily(db, { name = 'Test family', parents = ['Pat'], kids = ['Maya', 'Leo'], timezone = 'America/Los_Angeles' } = {}) {
+export async function seedFamily(db, { name = 'Test family', parents = ['Pat'], kids = ['Maya', 'Leo'], timezone = 'America/Los_Angeles', kitchen = false } = {}) {
   await db.asAdmin()
   const { id: familyId } = await db.one('insert into families(name, timezone) values ($1, $2) returning id', [name, timezone])
   const out = { familyId, parents: {}, kids: {} }
@@ -99,6 +99,11 @@ export async function seedFamily(db, { name = 'Test family', parents = ['Pat'], 
       await db.q('insert into members(user_id, family_id, role, display_name) values ($1, $2, $3, $4)', [id, familyId, role, n])
       out[bucket][n] = id
     }
+  }
+  if (kitchen) {
+    const { id } = await db.one('insert into auth.users(email) values ($1) returning id', [`kitchen-${familyId}@kitchen.chorestars.invalid`])
+    await db.q(`insert into members(user_id, family_id, role, display_name) values ($1, $2, 'kitchen', 'Kitchen')`, [id, familyId])
+    out.kitchen = id
   }
   return out
 }
