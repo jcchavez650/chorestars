@@ -3,6 +3,7 @@ import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import WeatherLocation from './WeatherLocation.jsx'
+import KitchenSetup from './KitchenSetup.jsx'
 import NotifyButton from '../components/NotifyButton.jsx'
 import { useT } from '../i18n/index.jsx'
 
@@ -77,6 +78,7 @@ export default function FamilySettings({ extra }) {
         <button className="btn primary">{t('family.save')}</button>
       </form>
       <WeatherLocation />
+      <KitchenSetup />
       <div className="card stack">
         <b>{t('family.addParent')}</b>
         <p className="small muted">{t('family.inviteHint')}</p>

@@ -114,6 +114,76 @@ test('parent can search and save a weather location', async () => {
   globalThis.fetch.mockRestore()
 })
 
+test("shows 'not set up' with a Set up button when there is no kitchen account", async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  expect(await screen.findByText(/not set up/i)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /set up kitchen screen/i })).toBeEnabled()
+})
+
+test('set up confirms, creates the account, signs in as kitchen and refreshes', async () => {
+  const calls = []
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockImplementation(async () => { calls.push('create'); return { email: 'k@kitchen.chorestars.invalid', password: 'pw' } })
+  api.signInKitchen.mockImplementation(async () => { calls.push('signIn') })
+  const refresh = vi.fn(async () => { calls.push('refresh') })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings', refresh })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/this device becomes the kitchen screen/i))
+  await waitFor(() => expect(refresh).toHaveBeenCalled())
+  expect(api.signInKitchen).toHaveBeenCalledWith('k@kitchen.chorestars.invalid', 'pw')
+  expect(calls).toEqual(['create', 'signIn', 'refresh'])
+  confirm.mockRestore()
+})
+
+test('declining the set up confirm does nothing', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(api.createKitchen).not.toHaveBeenCalled()
+  confirm.mockRestore()
+})
+
+test('the Set up button is disabled while the request is in flight', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  let release
+  api.createKitchen.mockReturnValue(new Promise((r) => { release = r }))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(screen.getByRole('button', { name: /set up kitchen screen/i })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /set up kitchen screen/i }))
+  expect(api.createKitchen).toHaveBeenCalledTimes(1)
+  release({ email: 'e', password: 'p' })
+  confirm.mockRestore()
+})
+
+test('a failed set up shows an error and does not sign in', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockRejectedValue(new Error('boom'))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(api.signInKitchen).not.toHaveBeenCalled()
+  confirm.mockRestore()
+})
+
+test("shows 'set up on <date>' and Remove when one exists, and remove calls removeKitchen after confirm", async () => {
+  api.getKitchenStatus.mockResolvedValueOnce({ user_id: 'k1', created_at: '2026-11-20T18:00:00Z' }).mockResolvedValue(null)
+  api.removeKitchen.mockResolvedValue(undefined)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  expect(await screen.findByText(/set up on .*nov.* 20/i)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /^remove/i }))
+  expect(confirm).toHaveBeenCalled()
+  await waitFor(() => expect(api.removeKitchen).toHaveBeenCalled())
+  expect(await screen.findByText(/not set up/i)).toBeInTheDocument()
+  confirm.mockRestore()
+})
+
 test('invite a parent shows a join link', async () => {
   api.createInvite.mockResolvedValue('ABCD2345')
   renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
