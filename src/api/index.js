@@ -93,6 +93,19 @@ export const listMembers = () => rpc('list_members')
 export const createKid = (kid) => invoke('create-kid', kid)
 export const resetKidPin = (kidId, pin) => invoke('reset-kid-pin', { kid_id: kidId, pin })
 
+// ---------- kitchen screen account ----------
+export const createKitchen = () => invoke('create-kitchen') // → { email, password }
+export async function removeKitchen() {
+  await invoke('remove-kitchen')
+}
+export async function getKitchenStatus() {
+  const rows = await rpc('kitchen_status')
+  return rows?.[0] ?? null
+}
+export async function signInKitchen(email, password) {
+  await q(supabase.auth.signInWithPassword({ email, password }))
+}
+
 // ---------- chores ----------
 export async function listChores() {
   const rows = await q(supabase.from('chores').select('*, chore_assignees(kid_id)').eq('active', true).order('created_at'))

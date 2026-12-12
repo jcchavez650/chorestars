@@ -32,7 +32,7 @@ login settings, and one family code. The website's public Supabase settings are 
 To set up a **different** Supabase project from scratch:
 
 1. `npx supabase link --project-ref <ref>` then `npx supabase db push`
-2. `npx supabase functions deploy create-kid reset-kid-pin purge-photos send-push`
+2. `npx supabase functions deploy create-kid reset-kid-pin purge-photos send-push create-kitchen remove-kitchen`
 3. Notification keys: `npx web-push generate-vapid-keys`, then
    `npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=https://your-site/ CHORESTARS_CRON_SECRET=<long random string>`
 4. In the SQL editor, store three Vault secrets for the scheduled jobs:
