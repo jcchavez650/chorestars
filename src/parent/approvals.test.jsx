@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import * as api from '../api/index.js'
 import Approvals from './Approvals.jsx'
+import ParentApp from './ParentApp.jsx'
 import InstanceActions from './InstanceActions.jsx'
 import { renderAs, PAT, MEMBERS, inst } from '../test-utils.jsx'
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   api.listPendingSubmissions.mockResolvedValue([sub()])
   api.listRedemptions.mockResolvedValue([])
   api.getBalances.mockResolvedValue({ maya: { stars: 5, available: 5, owedCents: 450 }, leo: { stars: 0, available: 0, owedCents: 0 } })
+  api.listPendingPhotos.mockResolvedValue([])
   api.listInstances.mockResolvedValue([])
   api.listChores.mockResolvedValue([])
   api.ensureInstances.mockResolvedValue(null)
@@ -155,4 +157,50 @@ test('a future day shows upcoming chores without override buttons', async () => 
   expect(within(maya).getByText('Make bed')).toBeInTheDocument()
   expect(within(maya).getByText('Coming up')).toBeInTheDocument()
   expect(within(maya).queryByRole('button')).not.toBeInTheDocument()
+})
+
+const pend = (o = {}) => ({ id: 'p1', status: 'pending', hidden: false, uploaded_by: 'maya', created_at: '2026-11-30T18:00:00Z', url: 'https://example.invalid/p1.jpg', ...o })
+
+test("lists kids' pending photos with approve and decline", async () => {
+  api.listPendingPhotos.mockResolvedValue([pend()])
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  expect(await screen.findByRole('heading', { name: 'Kitchen photos' })).toBeInTheDocument()
+  const card = (await screen.findByText('Shared by Maya')).closest('.card')
+  expect(within(card).getByRole('img')).toHaveAttribute('src', 'https://example.invalid/p1.jpg')
+  expect(within(card).getByRole('button', { name: /approve/i })).toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: /decline/i })).toBeInTheDocument()
+})
+
+test('no Kitchen photos section when nothing is pending', async () => {
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  await screen.findByText('Make bed')
+  expect(screen.queryByRole('heading', { name: 'Kitchen photos' })).not.toBeInTheDocument()
+})
+
+test('approving calls decidePhoto(id, true) and removes it from the list', async () => {
+  api.listPendingPhotos.mockResolvedValue([pend()])
+  api.decidePhoto.mockResolvedValue(null)
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  const card = (await screen.findByAltText('Shared photo')).closest('.card')
+  api.listPendingPhotos.mockResolvedValue([])
+  await userEvent.click(within(card).getByRole('button', { name: /approve/i }))
+  expect(api.decidePhoto).toHaveBeenCalledWith('p1', true)
+  await waitFor(() => expect(screen.queryByAltText('Shared photo')).not.toBeInTheDocument())
+})
+
+test('declining calls decidePhoto(id, false)', async () => {
+  api.listPendingPhotos.mockResolvedValue([pend()])
+  api.decidePhoto.mockResolvedValue(null)
+  renderAs(PAT, <Approvals />, { route: '/parent' })
+  const card = (await screen.findByAltText('Shared photo')).closest('.card')
+  await userEvent.click(within(card).getByRole('button', { name: /decline/i }))
+  expect(api.decidePhoto).toHaveBeenCalledWith('p1', false)
+})
+
+test('pending photos count toward the Approvals badge', async () => {
+  api.listPendingPhotos.mockResolvedValue([pend(), pend({ id: 'p2' })])
+  api.listRedemptions.mockResolvedValue([{ id: 'r1', kid_id: 'maya', kind: 'cash', cents: 100, stars: 1, status: 'pending' }])
+  renderAs(PAT, <ParentApp />, { route: '/parent' })
+  // 1 pending submission + 1 pending redemption + 2 pending photos
+  expect(await screen.findByLabelText('4 waiting')).toBeInTheDocument()
 })

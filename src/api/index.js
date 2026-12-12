@@ -2,6 +2,7 @@
 // Functions return data or throw Error(code), where code is the short code raised by the database
 // (e.g. 'not_enough_stars') or a client-side code ('invalid_login', 'upload_failed', 'network').
 import { createClient } from '@supabase/supabase-js'
+import { prepareAndSend } from '../lib/photos.js'
 import supabase, { url as supabaseUrl, anonKey as supabaseAnonKey } from '../lib/supabase.js'
 
 const KID_EMAIL_DOMAIN = 'kids.chorestars.invalid'
@@ -197,6 +198,70 @@ export async function listKitchenPhotos() {
     }
   }))
   return photos.filter(Boolean)
+}
+
+/** Upload a compressed photo to the family bucket and return its path. Throws 'upload_failed'. */
+export async function uploadFamilyPhoto(blob, me) {
+  const path = `${me.family_id}/${me.user_id}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from('family-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new Error('upload_failed')
+  return path
+}
+
+export const addPhotoRow = (path) => rpc('add_photo', { photo_path: path })
+export const sharePhotoRow = (path) => rpc('share_photo', { photo_path: path })
+
+/**
+ * Add several photos one after another. A failed file never stops the rest.
+ * Resolves to [{ file, error? }]; onProgress(index, 'sending' | 'done' | 'error', error?) fires as each file moves along.
+ */
+export async function addPhotos(files, me, onProgress) {
+  const results = []
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.(i, 'sending')
+    try {
+      await prepareAndSend(files[i], me, 'add')
+      results.push({ file: files[i] })
+      onProgress?.(i, 'done')
+    } catch (error) {
+      results.push({ file: files[i], error })
+      onProgress?.(i, 'error', error)
+    }
+  }
+  return results
+}
+
+async function withUrls(rows) {
+  const photos = await Promise.all(rows.map(async ({ photo_path, ...r }) => {
+    try {
+      return { ...r, url: await familyPhotoUrl(photo_path) }
+    } catch {
+      return { ...r, url: null }
+    }
+  }))
+  return photos
+}
+
+const PHOTO_COLS = 'id, photo_path, status, hidden, uploaded_by, created_at'
+
+/** Every family photo (any status) with a signed URL, newest first. Parents only. */
+export async function listFamilyPhotos() {
+  return withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).order('created_at', { ascending: false })))
+}
+
+/** Photos kids shared that still wait for a decision, oldest first. */
+export async function listPendingPhotos() {
+  return withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).eq('status', 'pending').order('created_at')))
+}
+
+export const decidePhoto = (id, approve) => rpc('decide_photo', { photo: id, approve })
+export const setPhotoHidden = (id, hidden) => rpc('set_photo_hidden', { photo: id, hidden })
+
+/** Delete the row first (the RPC returns the file path), then remove the file. */
+export async function deletePhoto(id) {
+  const path = await rpc('delete_photo', { photo: id })
+  // The row is already gone, so a failed file removal only leaves an unreachable orphan: do not report it as a failure.
+  await supabase.storage.from('family-photos').remove([path])
 }
 
 // ---------- approvals and overrides ----------

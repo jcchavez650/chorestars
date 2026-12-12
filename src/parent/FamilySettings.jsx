@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
@@ -79,6 +80,11 @@ export default function FamilySettings({ extra }) {
       </form>
       <WeatherLocation />
       <KitchenSetup />
+      <div className="card stack">
+        <b>{t('kitchenPhotos.title')}</b>
+        <p className="small muted">{t('kitchenPhotos.linkHint')}</p>
+        <Link className="btn" to="/parent/photos">{t('kitchenPhotos.link')}</Link>
+      </div>
       <div className="card stack">
         <b>{t('family.addParent')}</b>
         <p className="small muted">{t('family.inviteHint')}</p>

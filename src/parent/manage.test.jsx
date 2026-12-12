@@ -6,6 +6,7 @@ import ManageChores from './ManageChores.jsx'
 import ManageKids from './ManageKids.jsx'
 import FamilySettings from './FamilySettings.jsx'
 import ManageRewards from './ManageRewards.jsx'
+import KitchenPhotos from './KitchenPhotos.jsx'
 import { renderAs, PAT, MEMBERS } from '../test-utils.jsx'
 
 vi.mock('../api/index.js')
@@ -259,4 +260,76 @@ test('a reward can be saved with a Spanish name, and a blank one is stored as em
   await userEvent.type(screen.getByLabelText(/spanish name/i), 'Helado')
   await userEvent.click(screen.getByRole('button', { name: /save reward/i }))
   expect(api.saveReward).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ice cream', title_es: 'Helado' }))
+})
+
+const photo = (o = {}) => ({ id: 'p1', status: 'approved', hidden: false, uploaded_by: 'maya', created_at: '2026-11-30T18:00:00Z', url: 'https://example.invalid/p1.jpg', ...o })
+
+function openPhotos() {
+  api.subscribeFamily.mockImplementation(() => () => {})
+  return renderAs(PAT, <KitchenPhotos />, { route: '/parent/photos' })
+}
+
+test('kitchen photos grid shows who shared each photo', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo(), photo({ id: 'p2', uploaded_by: 'pat' }), photo({ id: 'p3', status: 'declined' })])
+  openPhotos()
+  expect(await screen.findByText('Maya')).toBeInTheDocument()
+  expect(screen.getByText('Pat')).toBeInTheDocument()
+  expect(screen.getAllByRole('img')).toHaveLength(2) // declined photos are not listed
+})
+
+test('hide toggles setPhotoHidden', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo()])
+  api.setPhotoHidden.mockResolvedValue(null)
+  openPhotos()
+  await userEvent.click(await screen.findByRole('button', { name: 'Hide' }))
+  expect(api.setPhotoHidden).toHaveBeenCalledWith('p1', true)
+})
+
+test('a hidden photo offers Show and unhides it', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo({ hidden: true })])
+  api.setPhotoHidden.mockResolvedValue(null)
+  openPhotos()
+  await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+  expect(api.setPhotoHidden).toHaveBeenCalledWith('p1', false)
+})
+
+test('delete confirms then calls deletePhoto', async () => {
+  api.listFamilyPhotos.mockResolvedValue([photo()])
+  api.deletePhoto.mockResolvedValue(null)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  openPhotos()
+  const btn = await screen.findByRole('button', { name: 'Delete' })
+  await userEvent.click(btn)
+  expect(api.deletePhoto).not.toHaveBeenCalled()
+  await userEvent.click(btn)
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(api.deletePhoto).toHaveBeenCalledWith('p1')
+})
+
+test('adding three files calls addPhotos with all three', async () => {
+  api.listFamilyPhotos.mockResolvedValue([])
+  api.addPhotos.mockResolvedValue([])
+  openPhotos()
+  const files = ['a', 'b', 'c'].map((n) => new File([n], `${n}.jpg`, { type: 'image/jpeg' }))
+  await userEvent.upload(await screen.findByLabelText('Add photos'), files)
+  await waitFor(() => expect(api.addPhotos).toHaveBeenCalled())
+  expect(api.addPhotos.mock.calls[0][0]).toEqual(files)
+  expect(api.addPhotos.mock.calls[0][1]).toMatchObject({ user_id: 'pat', family_id: 'f1' })
+})
+
+test('a failed file shows its own error and the others still count', async () => {
+  api.listFamilyPhotos.mockResolvedValue([])
+  const files = ['a', 'b'].map((n) => new File([n], `${n}.jpg`, { type: 'image/jpeg' }))
+  api.addPhotos.mockResolvedValue([{ file: files[0] }, { file: files[1], error: new Error('upload_failed') }])
+  openPhotos()
+  await userEvent.upload(await screen.findByLabelText('Add photos'), files)
+  expect(await screen.findByText(/b\.jpg/)).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Upload failed, try again')
+  expect(screen.queryByText(/a\.jpg.*failed/)).not.toBeInTheDocument()
+})
+
+test('Family settings links to the kitchen photos screen', async () => {
+  api.getKitchenStatus.mockResolvedValue(null)
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  expect(await screen.findByRole('link', { name: /kitchen photos/i })).toHaveAttribute('href', '/parent/photos')
 })
