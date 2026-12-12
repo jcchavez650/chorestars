@@ -139,6 +139,7 @@ export default {
   "err.kids_only": "Only kids can do that.",
   "err.name_required": "Please enter a name",
   "err.network": "No connection. Check your internet and try again.",
+  "err.not_family_parent": "Only a parent in this family can exit.",
   "err.not_assigned": "That chore isn't yours.",
   "err.not_enough_stars": "You don't have enough stars for that yet.",
   "err.not_pending": "Someone already handled this.",

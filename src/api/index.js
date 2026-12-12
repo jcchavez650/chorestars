@@ -1,7 +1,8 @@
 // Every Supabase call the UI makes lives here, so screens can be tested with this module mocked.
 // Functions return data or throw Error(code), where code is the short code raised by the database
 // (e.g. 'not_enough_stars') or a client-side code ('invalid_login', 'upload_failed', 'network').
-import supabase from '../lib/supabase.js'
+import { createClient } from '@supabase/supabase-js'
+import supabase, { url as supabaseUrl, anonKey as supabaseAnonKey } from '../lib/supabase.js'
 
 const KID_EMAIL_DOMAIN = 'kids.chorestars.invalid'
 
@@ -20,8 +21,8 @@ async function q(promise) {
 
 const rpc = (fn, args) => q(supabase.rpc(fn, args))
 
-async function invoke(fn, body) {
-  const { data, error } = await supabase.functions.invoke(fn, { body })
+async function invoke(fn, body, client = supabase) {
+  const { data, error } = await client.functions.invoke(fn, { body })
   if (error) {
     let code = error.message
     try {
@@ -97,6 +98,26 @@ export const resetKidPin = (kidId, pin) => invoke('reset-kid-pin', { kid_id: kid
 export const createKitchen = () => invoke('create-kitchen') // → { email, password }
 export async function removeKitchen() {
   await invoke('remove-kitchen')
+}
+/**
+ * Leave kitchen mode: the credentials must belong to a parent of `familyId`. Checked on a throwaway client so the
+ * kitchen session stays untouched on any failure. On success the kitchen account is removed and the main client
+ * is signed in as that parent.
+ */
+export async function exitKitchen(email, password, familyId) {
+  const temp = createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  let verified = false
+  try {
+    const { data, error } = await temp.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) fail(error)
+    const member = await q(temp.from('members').select('role, family_id').eq('user_id', data.user.id).maybeSingle())
+    if (member?.role !== 'parent' || member.family_id !== familyId) throw new Error('not_family_parent')
+    verified = true
+    await invoke('remove-kitchen', undefined, temp)
+  } finally {
+    try { await temp.auth.signOut() } catch { /* throwaway session; nothing to clean up */ }
+  }
+  if (verified) await signInParent(email, password)
 }
 export async function getKitchenStatus() {
   const rows = await rpc('kitchen_status')

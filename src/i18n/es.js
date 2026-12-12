@@ -139,6 +139,7 @@ export default {
   "err.kids_only": "Solo los niños pueden hacer eso.",
   "err.name_required": "Escribe un nombre",
   "err.network": "Sin conexión. Revisa tu internet e inténtalo de nuevo.",
+  "err.not_family_parent": "Solo un padre o madre de esta familia puede salir.",
   "err.not_assigned": "Ese quehacer no es tuyo.",
   "err.not_enough_stars": "Todavía no tienes suficientes estrellas para eso.",
   "err.not_pending": "Alguien ya se encargó de esto.",

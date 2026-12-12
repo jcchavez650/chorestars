@@ -8,7 +8,7 @@ import { useT } from '../i18n/index.jsx'
 /** Leaving kitchen mode takes a parent's sign-in; then the kitchen account is deleted. */
 export default function ExitDialog({ onClose }) {
   const { t } = useT()
-  const { refresh } = useAuth()
+  const { me, refresh } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,8 +20,7 @@ export default function ExitDialog({ onClose }) {
     setBusy(true)
     setError('')
     try {
-      await api.signInParent(email, password)
-      await api.removeKitchen()
+      await api.exitKitchen(email, password, me.family_id)
       await refresh()
       navigate('/parent', { replace: true })
     } catch (err) {

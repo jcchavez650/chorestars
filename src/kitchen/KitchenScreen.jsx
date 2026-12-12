@@ -18,7 +18,9 @@ const WEATHER_EVERY = 30 * MINUTE
 const PHOTOS_EVERY = 15 * MINUTE
 
 /** The always-on, view-only kitchen display. `reload` is injectable so tests can observe the daily reload. */
-export default function KitchenScreen({ reload = () => window.location.reload() }) {
+const defaultReload = () => window.location.reload()
+
+export default function KitchenScreen({ reload = defaultReload }) {
   const { me } = useAuth()
   const { t } = useT()
   const tz = me.family.timezone
@@ -32,28 +34,26 @@ export default function KitchenScreen({ reload = () => window.location.reload() 
   const [weatherFailed, setWeatherFailed] = useState(false)
   const [photos, setPhotos] = useState([])
   const [exiting, setExiting] = useState(false)
-  const failed = useRef({ chores: false, weather: false, photos: false })
+  const reloadPending = useRef(false)
+  const offlineRef = useRef(false)
 
   const loadChores = useCallback(async () => {
     const today = localToday(tz, new Date())
     try {
       const [instances, members] = await Promise.all([api.listInstances(today, today), api.listMembers()])
       setData({ instances, members, today })
-      failed.current.chores = false
       setOffline(false)
+      if (reloadPending.current && navigator.onLine) reload() // the 03:00 reload waited for a working connection
     } catch {
-      failed.current.chores = true
       setOffline(true)
     }
-  }, [tz])
+  }, [tz, reload])
 
   const loadWeather = useCallback(async () => {
     try {
       setWeather({ forecast: await fetchForecast(lat, lon), at: Date.now() })
-      failed.current.weather = false
       setWeatherFailed(false)
     } catch {
-      failed.current.weather = true
       setWeatherFailed(true)
     }
   }, [lat, lon])
@@ -61,9 +61,7 @@ export default function KitchenScreen({ reload = () => window.location.reload() 
   const loadPhotos = useCallback(async () => {
     try {
       setPhotos(photoOrder(await api.listKitchenPhotos()))
-      failed.current.photos = false
     } catch {
-      failed.current.photos = true
     }
   }, [])
 
@@ -107,13 +105,26 @@ export default function KitchenScreen({ reload = () => window.location.reload() 
     else loadChores()
   }), [me.family_id, loadChores, loadPhotos])
 
-  // Reload once a day at 03:00 to pick up new versions of the app, and after a reconnect if anything failed.
+  // Reload once a day at 03:00 to pick up new versions of the app. Only when the connection works and the last
+  // chores fetch succeeded; otherwise wait for the next successful fetch (a reload offline could not sign back in).
   useEffect(() => {
-    const timer = setTimeout(reload, msUntilLocalTime(tz, 3, new Date()))
-    const onOnline = () => { if (Object.values(failed.current).some(Boolean)) reload() }
-    window.addEventListener('online', onOnline)
-    return () => { clearTimeout(timer); window.removeEventListener('online', onOnline) }
+    const timer = setTimeout(() => {
+      if (navigator.onLine && !offlineRef.current) reload()
+      else reloadPending.current = true
+    }, msUntilLocalTime(tz, 3, new Date()))
+    return () => clearTimeout(timer)
   }, [tz, reload])
+
+  // Coming back online: fetch again instead of reloading (the network is often not usable yet).
+  useEffect(() => {
+    const onOnline = () => {
+      loadChores()
+      if (hasLocation) loadWeather()
+      loadPhotos()
+    }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [hasLocation, loadChores, loadWeather, loadPhotos])
 
   // Keep the screen on where the browser allows it; errors just mean it may dim.
   useEffect(() => {
@@ -139,6 +150,7 @@ export default function KitchenScreen({ reload = () => window.location.reload() 
     () => (data ? groupForKitchen(data.instances, data.members, data.today) : null),
     [data],
   )
+  offlineRef.current = offline
   const night = isNight(tz, now)
 
   return (
@@ -146,8 +158,10 @@ export default function KitchenScreen({ reload = () => window.location.reload() 
       <div className="k-main">
         <header className="k-header">
           <Clock now={now} timezone={tz} />
-          <WeatherPanel forecast={weather?.forecast} hasLocation={hasLocation}
-            staleSince={weatherFailed && weather ? weather.at : null} nowMs={now.getTime()} />
+          {!night && (
+            <WeatherPanel forecast={weather?.forecast} hasLocation={hasLocation}
+              staleSince={weatherFailed && weather ? weather.at : null} nowMs={now.getTime()} />
+          )}
         </header>
         {groups && <ChoreCards groups={groups} members={data.members} />}
       </div>

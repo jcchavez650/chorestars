@@ -204,13 +204,14 @@ test('night mode dims and pauses photos between 22:00 and 06:00', async () => {
   expect(screen.queryByRole('img', { name: 'Family photo' })).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Maya' })).toBeInTheDocument()
   expect(screen.getByText(/11:00\s*PM/)).toBeInTheDocument()
+  expect(screen.queryByText('61°/42°')).not.toBeInTheDocument()
   // Daytime is not night.
   vi.setSystemTime(new Date('2026-12-13T14:00:00Z')) // 06:00
   await tick(15_000)
   expect(container.querySelector('.kitchen')).not.toHaveClass('night')
 })
 
-test('reloads at 03:00 and on reconnect after a failed fetch', async () => {
+test('at 03:00 it reloads when the last fetch worked', async () => {
   vi.setSystemTime(new Date('2026-12-12T10:50:00Z')) // 02:50 in Los Angeles
   const reload = vi.fn()
   await mount(KITCHEN, { reload })
@@ -218,14 +219,34 @@ test('reloads at 03:00 and on reconnect after a failed fetch', async () => {
   expect(reload).not.toHaveBeenCalled()
   await tick(60_000)
   expect(reload).toHaveBeenCalledTimes(1)
+})
 
-  reload.mockClear()
-  window.dispatchEvent(new Event('online')) // nothing failed: no reload
-  expect(reload).not.toHaveBeenCalled()
+test('at 03:00 with a failed last fetch it waits, then reloads after the next success', async () => {
+  vi.setSystemTime(new Date('2026-12-12T10:58:00Z')) // 02:58
+  const reload = vi.fn()
+  await mount(KITCHEN, { reload })
   api.listInstances.mockRejectedValue(new Error('network'))
-  await tick(5 * 60_000)
-  await act(async () => { window.dispatchEvent(new Event('online')) })
+  await act(async () => { realtime() })
+  await tick()
+  await tick(2 * 60_000) // 03:00
+  expect(reload).not.toHaveBeenCalled()
+  api.listInstances.mockResolvedValue(instances())
+  await tick(5 * 60_000) // the 5-minute fetch succeeds
   expect(reload).toHaveBeenCalledTimes(1)
+})
+
+test('coming back online re-fetches instead of reloading', async () => {
+  const reload = vi.fn()
+  await mount(KITCHEN, { reload })
+  const chores = api.listInstances.mock.calls.length
+  const forecasts = fetchForecast.mock.calls.length
+  const photos = api.listKitchenPhotos.mock.calls.length
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  await tick()
+  expect(api.listInstances.mock.calls.length).toBe(chores + 1)
+  expect(fetchForecast.mock.calls.length).toBe(forecasts + 1)
+  expect(api.listKitchenPhotos.mock.calls.length).toBe(photos + 1)
+  expect(reload).not.toHaveBeenCalled()
 })
 
 test('asks to keep the screen awake when the browser can', async () => {
@@ -246,22 +267,28 @@ describe('exit', () => {
     await tick()
   }
 
-  test('asks for parent credentials, signs in, removes the kitchen account and goes to /parent', async () => {
-    api.signInParent.mockResolvedValue()
-    api.removeKitchen.mockResolvedValue()
+  test('asks for parent credentials, exits the kitchen, refreshes and goes to /parent', async () => {
+    api.exitKitchen.mockResolvedValue()
     await openExit()
-    expect(api.signInParent).toHaveBeenCalledWith('pat@example.com', 'secret1')
-    expect(api.removeKitchen).toHaveBeenCalledTimes(1)
-    expect(api.signInParent.mock.invocationCallOrder[0]).toBeLessThan(api.removeKitchen.mock.invocationCallOrder[0])
+    expect(api.exitKitchen).toHaveBeenCalledWith('pat@example.com', 'secret1', 'f1')
     expect(auth.refresh).toHaveBeenCalled()
+    expect(api.exitKitchen.mock.invocationCallOrder[0]).toBeLessThan(auth.refresh.mock.invocationCallOrder[0])
     expect(screen.getByText('parent home')).toBeInTheDocument()
   })
 
   test('a wrong password shows the message and stays in kitchen mode', async () => {
-    api.signInParent.mockRejectedValue(new Error('invalid_login'))
+    api.exitKitchen.mockRejectedValue(new Error('invalid_login'))
     await openExit()
     expect(screen.getByRole('alert')).toHaveTextContent('Wrong email or password')
-    expect(api.removeKitchen).not.toHaveBeenCalled()
+    expect(auth.refresh).not.toHaveBeenCalled()
+    expect(screen.queryByText('parent home')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Maya' })).toBeInTheDocument()
+  })
+
+  test('credentials that are not a parent of this family are rejected and kitchen mode stays', async () => {
+    api.exitKitchen.mockRejectedValue(new Error('not_family_parent'))
+    await openExit()
+    expect(screen.getByRole('alert')).toHaveTextContent('Only a parent in this family can exit')
     expect(screen.queryByText('parent home')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Maya' })).toBeInTheDocument()
   })
