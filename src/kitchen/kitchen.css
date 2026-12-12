@@ -1,6 +1,7 @@
 /* Always-on kitchen display: landscape, dark, readable from across the room. Nothing here is meant to be tapped. */
 .kitchen {
   --k-bg: #0b0a09; --k-card: #1a1715; --k-ink: #f7f2e7; --k-muted: #c4b79c; --k-line: #3a322a; --k-red: #c41e24; --k-gold: #d4b46a;
+  --k-heading: "Oswald", "Arial Narrow", system-ui, sans-serif;
   position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 32%; gap: 20px; padding: 20px;
   background: var(--k-bg); color: var(--k-ink); overflow: hidden; user-select: none; cursor: default;
 }
@@ -59,4 +60,11 @@
 /* Team colors on the kitchen display */
 .kitchen { border-top: 8px solid var(--k-red); box-shadow: inset 0 4px 0 var(--k-gold); }
 .k-card { border-left: 5px solid var(--k-gold); }
-.k-day-head { color: var(--k-gold); font-family: "Oswald", "Arial Narrow", system-ui, sans-serif; }
+.k-day-head { color: var(--k-gold); font-family: var(--k-heading); }
+
+/* Kitchen colors per theme (the kitchen display is always dark) */
+[data-theme="chivas"] .kitchen { --k-bg: #08101f; --k-card: #121c36; --k-ink: #f2f5fb; --k-muted: #b3bfd9; --k-line: #26335a; --k-red: #c8102e; --k-gold: #ffffff; }
+[data-theme="ironman"] .kitchen { --k-bg: #0d0908; --k-card: #1d1513; --k-ink: #f7efe6; --k-muted: #c4b5a8; --k-line: #3a2c27; --k-red: #b11313; --k-gold: #3fd4ff; --k-heading: "Orbitron", "Arial Black", sans-serif; }
+[data-theme="spiderman"] .kitchen { --k-bg: #070c1c; --k-card: #111a33; --k-ink: #eef2fb; --k-muted: #b0bbd6; --k-line: #243156; --k-red: #c4141d; --k-gold: #7fa6ff; --k-heading: "Bangers", "Impact", sans-serif; }
+[data-theme="thor"] .kitchen { --k-bg: #0b0e12; --k-card: #161b22; --k-ink: #eef2f6; --k-muted: #b2bcc6; --k-line: #29313b; --k-red: #2f67c9; --k-gold: #f2c230; --k-heading: "Cinzel", serif; }
+[data-theme="classic"] .kitchen { --k-bg: #0f0c24; --k-card: #1b1640; --k-ink: #f4f1ff; --k-muted: #b2abd6; --k-line: #332c63; --k-red: #5b3fd6; --k-gold: #ffc93c; --k-heading: "Nunito", system-ui, sans-serif; }

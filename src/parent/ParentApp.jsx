@@ -4,6 +4,7 @@ import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import TabBar from '../components/TabBar.jsx'
 import { LanguageToggle, useT } from '../i18n/index.jsx'
+import { ThemePicker } from '../theme/index.jsx'
 import Approvals from './Approvals.jsx'
 import ManageChores from './ManageChores.jsx'
 import ManageKids from './ManageKids.jsx'
@@ -47,6 +48,11 @@ export default function ParentApp() {
             <ManageKids />
             <ManageRewards />
             <FamilySettings />
+            <div className="card stack">
+              <b>{t('theme.title')}</b>
+              <p className="small muted">{t('theme.pickHint')}</p>
+              <ThemePicker />
+            </div>
             <div className="card stack"><LanguageToggle /></div>
             <button className="btn danger" onClick={async () => { await api.signOut(); await refresh() }}>{t('common.signOut')}</button>
           </div>

@@ -10,6 +10,7 @@ import History from './History.jsx'
 import SharePhotos from './SharePhotos.jsx'
 import NotifyButton from '../components/NotifyButton.jsx'
 import { LanguageToggle, useT } from '../i18n/index.jsx'
+import { ThemePicker } from '../theme/index.jsx'
 
 export default function KidApp() {
   const { me, refresh } = useAuth()
@@ -46,6 +47,11 @@ export default function KidApp() {
           <>
             <History me={me} balance={balance} />
             <div style={{ marginTop: 16 }}><NotifyButton /></div>
+            <div className="card stack" style={{ marginTop: 16 }}>
+              <b>{t('theme.title')}</b>
+              <p className="small muted">{t('theme.pickHint')}</p>
+              <ThemePicker />
+            </div>
             <div className="card stack" style={{ marginTop: 16 }}><LanguageToggle /></div>
             <button className="btn danger" style={{ marginTop: 24, width: '100%' }} onClick={async () => { await api.signOut(); await refresh() }}>{t('common.signOut')}</button>
           </>

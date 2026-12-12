@@ -1,46 +1,99 @@
 :root {
-  /* Team colors: scarlet red, gold, black and white. --brand fills buttons; --brand-ink is red used as text. */
-  --bg: #f7f4ee;
-  --card: #ffffff;
-  --ink: #1a1714;
-  --muted: #625b50;
-  --line: #e7dfcf;
-  --brand: #aa0000;
-  --brand-ink: #aa0000;
-  --brand-soft: #f8e2e2;
-  --gold: #b3995d;
-  --star: #8c6d1c;
-  --ok: #17824f;
-  --ok-soft: #e1f3e9;
-  --warn: #a86800;
-  --warn-soft: #fbefd5;
-  --bad: #c8102e;
-  --bad-soft: #fde4e8;
-  --radius: 14px;
-  --shadow: 0 2px 10px rgba(40, 20, 10, 0.08);
-  --heading: "Oswald", "Arial Narrow", system-ui, sans-serif;
+  /* Shared status colors; each theme below sets the rest. Colors, patterns and lettering only (no logos). */
+  --ok: #17824f; --ok-soft: #e1f3e9; --warn: #a86800; --warn-soft: #fbefd5; --bad: #c8102e; --bad-soft: #fde4e8;
+  --radius: 14px; --shadow: 0 2px 10px rgba(40, 20, 10, 0.08);
   --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17;
+  --header-pattern: none; --heading-case: uppercase; --heading-spacing: .02em;
   color-scheme: light;
 }
+
+/* 49ers: scarlet red, gold, black, white (also the default) */
+:root, [data-theme="niners"] {
+  --bg: #f7f4ee; --card: #ffffff; --ink: #1a1714; --muted: #625b50; --line: #e7dfcf;
+  --brand: #aa0000; --brand-ink: #aa0000; --brand-soft: #f8e2e2; --gold: #b3995d; --star: #8c6d1c;
+  --header-bg: #aa0000; --header-solid: #aa0000; --header-ink: #ffffff; --header-star: #f3d98f;
+  --band: linear-gradient(#b3995d 0 5px, #ffffff 5px 8px, #b3995d 8px 11px);
+  --tab-bg: #111111; --tab-ink: #cbc2b1; --tab-active: #d4b46a; --tab-border: #b3995d; --card-accent: #b3995d;
+  --heading: "Oswald", "Arial Narrow", system-ui, sans-serif;
+}
+
+/* Chivas: red-and-white stripes with navy */
+[data-theme="chivas"] {
+  --bg: #f5f7fb; --card: #ffffff; --ink: #0c1c3f; --muted: #4b5878; --line: #dde3ee;
+  --brand: #c8102e; --brand-ink: #b30e29; --brand-soft: #fde4e8; --gold: #0b2d6b; --star: #9a6a00;
+  --header-bg: #0b2d6b; --header-solid: #0b2d6b; --header-ink: #ffffff; --header-star: #ffd36b;
+  --band: repeating-linear-gradient(90deg, #c8102e 0 22px, #ffffff 22px 44px);
+  --tab-bg: #0b2d6b; --tab-ink: #c3cde3; --tab-active: #ffffff; --tab-border: #c8102e; --card-accent: #c8102e;
+  --heading: "Oswald", "Arial Narrow", system-ui, sans-serif;
+}
+
+/* Iron Man: hot-rod red, gold, glowing blue */
+[data-theme="ironman"] {
+  --bg: #faf6f0; --card: #ffffff; --ink: #1c1210; --muted: #5f524b; --line: #eadfd2;
+  --brand: #b11313; --brand-ink: #a51111; --brand-soft: #f8e1e1; --gold: #c9952a; --star: #8c6d1c;
+  --header-bg: linear-gradient(135deg, #7d0b0b, #b51616 55%, #c79a35); --header-solid: #b11313; --header-ink: #ffffff; --header-star: #ffe39a;
+  --band: linear-gradient(90deg, #c9952a, #3fd4ff 50%, #c9952a);
+  --tab-bg: #1a1210; --tab-ink: #cdbfb4; --tab-active: #3fd4ff; --tab-border: #c9952a; --card-accent: #c9952a;
+  --heading: "Orbitron", "Arial Black", system-ui, sans-serif; --heading-spacing: .04em;
+}
+
+/* Spider-Man: red and blue with a web pattern */
+[data-theme="spiderman"] {
+  --bg: #f4f6fb; --card: #ffffff; --ink: #0f1730; --muted: #4c5670; --line: #dbe1ee;
+  --brand: #c4141d; --brand-ink: #b3121a; --brand-soft: #fde3e4; --gold: #1d4fb8; --star: #9a6a00;
+  --header-bg: #c4141d; --header-solid: #c4141d; --header-ink: #ffffff; --header-star: #ffe08a; --header-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.35' stroke-width='1.4'%3E%3Cpath d='M60 0V120M0 60H120M0 0L120 120M120 0L0 120'/%3E%3Cpath d='M60 18L90 30L102 60L90 90L60 102L30 90L18 60L30 30Z'/%3E%3Cpath d='M60 38L76 44L82 60L76 76L60 82L44 76L38 60L44 44Z'/%3E%3Cpath d='M60 2L101 19L118 60L101 101L60 118L19 101L2 60L19 19Z'/%3E%3C/g%3E%3C/svg%3E");
+  --band: linear-gradient(#1d4fb8 0 8px, #0b0b0b 8px 11px);
+  --tab-bg: #0d2c6e; --tab-ink: #c9d6f5; --tab-active: #ffffff; --tab-border: #c4141d; --card-accent: #1d4fb8;
+  --heading: "Bangers", "Impact", system-ui, sans-serif; --heading-spacing: .06em;
+}
+
+/* Thor: storm steel and blue, cape red, lightning yellow */
+[data-theme="thor"] {
+  --bg: #f3f5f7; --card: #ffffff; --ink: #141a21; --muted: #535e69; --line: #dbe1e6;
+  --brand: #1f4e9c; --brand-ink: #1f4e9c; --brand-soft: #e2eaf7; --gold: #a3161c; --star: #8a6d1c;
+  --header-bg: linear-gradient(135deg, #232b35, #4b5866); --header-solid: #2c3440; --header-ink: #ffffff; --header-star: #f2c230;
+  --band: repeating-linear-gradient(135deg, #f2c230 0 7px, #2c3440 7px 14px);
+  --tab-bg: #1b2129; --tab-ink: #c4ccd4; --tab-active: #f2c230; --tab-border: #a3161c; --card-accent: #a3161c;
+  --heading: "Cinzel", "Times New Roman", serif; --heading-spacing: .05em;
+}
+
+/* Classic: the original purple ChoreStars look */
+[data-theme="classic"] {
+  --bg: #f6f3ff; --card: #ffffff; --ink: #1f1640; --muted: #6b6488; --line: #e6e0fa;
+  --brand: #5b3fd6; --brand-ink: #5b3fd6; --brand-soft: #ece7ff; --gold: #ffb800; --star: #9a6a00;
+  --header-bg: #5b3fd6; --header-solid: #5b3fd6; --header-ink: #ffffff; --header-star: #ffd36b;
+  --band: linear-gradient(#ffb800 0 4px, transparent 4px);
+  --tab-bg: #ffffff; --tab-ink: #6b6488; --tab-active: #5b3fd6; --tab-border: #e6e0fa; --card-accent: #e6e0fa;
+  --heading: "Nunito", ui-rounded, system-ui, sans-serif; --heading-case: none; --heading-spacing: 0;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e0d0c; --card: #1a1816; --ink: #f6f1e7; --muted: #b9ae99; --line: #332e27;
-    --brand: #c41e24; --brand-ink: #ff6f6f; --brand-soft: #3b1616; --gold: #d4b46a; --star: #e0c27a;
-    --ok: #3cc47c; --ok-soft: #123d2a; --warn: #f0b440; --warn-soft: #3f3110; --bad: #ff6f81; --bad-soft: #451a24;
-    --shadow: none; color-scheme: dark;
-    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23;
-  }
+  :root { --ok: #3cc47c; --ok-soft: #123d2a; --warn: #f0b440; --warn-soft: #3f3110; --bad: #ff6f81; --bad-soft: #451a24; --shadow: none; color-scheme: dark;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; }
+  :root, [data-theme="niners"] { --bg: #0e0d0c; --card: #1a1816; --ink: #f6f1e7; --muted: #b9ae99; --line: #332e27;
+    --brand: #c41e24; --brand-ink: #ff6f6f; --brand-soft: #3b1616; --gold: #d4b46a; --star: #e0c27a; }
+  [data-theme="chivas"] { --bg: #0a1124; --card: #121c36; --ink: #f2f5fb; --muted: #a9b6d3; --line: #26335a;
+    --brand: #d71f35; --brand-ink: #ff7a85; --brand-soft: #3a1420; --gold: #7fa6ff; --star: #ffd36b; --card-accent: #d71f35; }
+  [data-theme="ironman"] { --bg: #0f0b0a; --card: #1d1513; --ink: #f7efe6; --muted: #bcaea2; --line: #3a2c27;
+    --brand: #c41a1a; --brand-ink: #ff7a6e; --brand-soft: #3b1513; --gold: #e0b13a; --star: #e6c068; --card-accent: #e0b13a; }
+  [data-theme="spiderman"] { --bg: #070c1c; --card: #111a33; --ink: #eef2fb; --muted: #a6b2cf; --line: #243156;
+    --brand: #d4202a; --brand-ink: #ff7b80; --brand-soft: #3a1418; --gold: #5b8cff; --star: #ffd36b; --card-accent: #5b8cff; }
+  [data-theme="thor"] { --bg: #0b0e12; --card: #161b22; --ink: #eef2f6; --muted: #a9b4bf; --line: #29313b;
+    --brand: #2f67c9; --brand-ink: #7fb0ff; --brand-soft: #18284a; --gold: #e03a3f; --star: #f2c94c; --card-accent: #e03a3f; }
+  [data-theme="classic"] { --bg: #14102a; --card: #1f1940; --ink: #f2efff; --muted: #a9a2cc; --line: #2f2858;
+    --brand: #6f55e8; --brand-ink: #b3a4ff; --brand-soft: #2b2360; --gold: #ffc93c; --star: #ffc93c;
+    --tab-bg: #1f1940; --tab-ink: #a9a2cc; --tab-active: #b3a4ff; --tab-border: #2f2858; --card-accent: #2f2858; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: "Nunito", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--brand-ink); }
-h1, h2, h3, .logo { font-family: var(--heading); font-weight: 700; letter-spacing: .02em; }
-h2 { text-transform: uppercase; font-size: 1.25rem; color: var(--brand-ink); }
+h1, h2, h3, .logo { font-family: var(--heading); font-weight: 700; letter-spacing: var(--heading-spacing); }
+h2 { text-transform: var(--heading-case); font-size: 1.25rem; color: var(--brand-ink); }
 .screen { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; min-height: 100dvh; }
 .center { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 12px; text-align: center; }
-.logo { font-size: 2.6rem; margin: 0 0 4px; text-transform: uppercase; color: var(--brand-ink); }
+.logo { font-size: 2.6rem; margin: 0 0 4px; text-transform: var(--heading-case); color: var(--brand-ink); }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
 .error { color: var(--bad); font-weight: 700; }
@@ -65,18 +118,21 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--brand-soft)
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.bad { background: var(--bad-soft); color: var(--bad); }
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; background: #111;
-  border-top: 3px solid var(--gold); box-shadow: 0 -2px 0 #fff inset; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; background: var(--tab-bg);
+  border-top: 3px solid var(--tab-border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
 .tab { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
-  color: #cbc2b1; text-decoration: none; font-size: .78rem; font-weight: 800; font-family: var(--heading); text-transform: uppercase; letter-spacing: .04em; }
-.tab.active { color: var(--gold); }
+  color: var(--tab-ink); text-decoration: none; font-size: .78rem; font-weight: 800; font-family: var(--heading); text-transform: var(--heading-case); letter-spacing: .04em; }
+.tab.active { color: var(--tab-active); }
 .tab-icon { font-size: 1.35rem; }
 .tab-badge { position: absolute; top: 0; right: calc(50% - 22px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--bad);
   color: #fff; font-size: .7rem; display: grid; place-items: center; padding: 0 4px; }
-.topbar { display: flex; align-items: center; justify-content: space-between; margin: -16px -16px 14px; padding: 18px 16px 14px;
-  background: var(--brand); color: #fff; border-bottom: 5px solid var(--gold); box-shadow: 0 3px 0 #fff, 0 6px 0 var(--gold); }
-.topbar h1 { color: #fff; text-transform: uppercase; margin: 0; }
-.topbar .stars { color: #f3d98f; font-size: 1.2rem; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin: -16px -16px 26px; padding: 18px 16px 14px;
+  background: var(--header-pattern), var(--header-bg); background-size: 120px 120px, auto; color: var(--header-ink); position: relative; }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -11px; height: 11px; background: var(--band); }
+.topbar { gap: 12px; }
+[data-theme="ironman"] .topbar h1 { font-size: 1.5rem; }
+.topbar h1 { color: var(--header-ink); text-transform: var(--heading-case); margin: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); overflow-wrap: anywhere; }
+.topbar .stars { color: var(--header-star); font-size: 1.2rem; }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; }
 .day { border: 0; background: transparent; border-radius: 12px; padding: 6px 0; display: flex; flex-direction: column; align-items: center;
   font-size: .72rem; font-weight: 800; color: var(--muted); cursor: pointer; }
@@ -107,8 +163,16 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--brand-soft)
 .lang-toggle .toggle { padding: 0 16px; }
 
 /* Football touches */
-.btn.primary { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); text-transform: uppercase; letter-spacing: .04em; font-family: var(--heading); font-weight: 600; }
+.btn.primary { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); text-transform: var(--heading-case); letter-spacing: .04em; font-family: var(--heading); font-weight: 600; }
 .btn { font-family: var(--heading); font-weight: 600; letter-spacing: .02em; }
 .day.selected { box-shadow: inset 0 -3px 0 var(--gold); }
-.card { border-left: 4px solid var(--gold); }
+.card { border-left: 4px solid var(--card-accent); }
 .stars { color: var(--star); }
+
+/* Theme picker */
+.theme-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.theme-option { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 12px;
+  border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: .85rem; cursor: pointer; }
+.theme-option.on { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.theme-swatch { display: flex; width: 54px; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(0, 0, 0, .15); }
+.theme-swatch span { flex: 1; }

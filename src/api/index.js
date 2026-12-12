@@ -69,7 +69,7 @@ export async function getMe() {
   const session = await getSession()
   if (!session) return null
   const row = await q(
-    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, families(name, timezone, cents_per_star, weather_place, weather_lat, weather_lon)')
+    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, theme, families(name, timezone, cents_per_star, weather_place, weather_lat, weather_lon)')
       .eq('user_id', session.user.id).maybeSingle(),
   )
   if (!row) return null
@@ -79,6 +79,10 @@ export async function getMe() {
 
 /** Save the signed-in person's language ('en' or 'es'). */
 export const setMyLanguage = (lang) => rpc('set_my_language', { lang })
+/** Save the signed-in person's color theme. */
+export const setMyTheme = (theme) => rpc('set_my_theme', { t: theme })
+/** A parent sets the kitchen screen's color theme. */
+export const setKitchenTheme = (kitchenId, theme) => rpc('set_kitchen_theme', { kitchen: kitchenId, t: theme })
 
 // ---------- family ----------
 export const createFamily = (code, familyName, displayName, tz) =>
