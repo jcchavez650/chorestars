@@ -310,3 +310,45 @@ test('notification_targets for photo_decided tells the kid in their language', a
     expect(await db.q(`select * from notification_targets('photo_pending', $1)`, [a])).toEqual([]) // already decided
   })
 })
+
+test('after delete_photo the file can be removed from storage, and only then', async () => {
+  await withTx(async (db) => {
+    const fam = await seed(db)
+    const kidPhoto = await share(db, fam, 'Maya')
+    const leoPhoto = await share(db, fam, 'Leo')
+    const parentPhoto = await parentAdds(db, fam)
+    await db.asAdmin()
+    const path = async (id) => (await db.one('select photo_path from family_photos where id = $1', [id])).photo_path
+    const [kp, lp, pp] = [await path(kidPhoto), await path(leoPhoto), await path(parentPhoto)]
+    const del = async (name) => (await db.q(`delete from storage.objects where bucket_id = 'family-photos' and name = $1 returning 1`, [name])).length
+    // While a row references the file, nobody can delete it.
+    for (const who of [fam.parents.Pat, fam.kids.Maya, fam.kitchen]) {
+      await db.as(who)
+      expect(await del(kp)).toBe(0)
+    }
+    // A kid deletes their own pending photo, then the file.
+    await db.as(fam.kids.Maya)
+    await db.q('select delete_photo($1)', [kidPhoto])
+    await db.as(fam.kids.Leo)
+    expect(await del(kp)).toBe(0) // sibling cannot
+    await db.as(fam.kitchen)
+    expect(await del(kp)).toBe(0)
+    await db.as(fam.kids.Maya)
+    expect(await del(kp)).toBe(1)
+    expect(await storageCount(db)).toBe(0)
+    // A kid cannot delete a sibling's file even when its row is gone.
+    await db.as(fam.parents.Pat)
+    await db.q('select delete_photo($1)', [leoPhoto])
+    await db.as(fam.kids.Maya)
+    expect(await del(lp)).toBe(0)
+    // A parent removes any family file once its row is gone; the kitchen never can.
+    await db.as(fam.parents.Pat)
+    await db.q('select delete_photo($1)', [parentPhoto])
+    await db.as(fam.kitchen)
+    expect(await del(pp)).toBe(0)
+    await db.as(fam.parents.Pat)
+    expect(await del(pp)).toBe(1)
+    expect(await del(lp)).toBe(1)
+    expect(await storageCount(db)).toBe(0)
+  })
+})

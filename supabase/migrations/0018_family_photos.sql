@@ -57,6 +57,15 @@ create policy family_photos_select_files on storage.objects for select to authen
     )
   );
 
+-- Removing the file after delete_photo: only once no row references it. The kitchen never deletes.
+create policy family_photos_delete_files on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'family-photos'
+    and (storage.foldername(name))[1] = my_family()::text
+    and (is_parent() or (my_role() = 'kid' and (storage.foldername(name))[2] = auth.uid()::text))
+    and not exists (select 1 from public.family_photos p where p.photo_path = storage.objects.name)
+  );
+
 -- The path must be a real upload in the caller's own folder of the family-photos bucket.
 create or replace function public.check_family_photo_path(fid uuid, path text) returns void
 language plpgsql stable security definer set search_path = public as $$
