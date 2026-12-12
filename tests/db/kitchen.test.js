@@ -83,6 +83,7 @@ test('kitchen cannot write', async () => {
     expect(await blocked(db, `update families set name='x'`)).toBe(true)
     expect(await blocked(db, `update members set role='parent' where user_id=$1`, [k])).toBe(true)
     expect(await blocked(db, `update members set display_name='x' where user_id=$1`, [k])).toBe(true)
+    expect(await db.err(`insert into push_subscriptions(user_id, endpoint, p256dh, auth) values ($1, 'https://push/k', 'k', 'a')`, [k])).not.toBeNull()
     await db.asAdmin()
     expect((await db.one('select role from members where user_id=$1', [k])).role).toBe('kitchen')
     expect((await db.one('select name from families where id=$1', [fam.familyId])).name).toBe('Test family')
@@ -132,5 +133,24 @@ test('add_kitchen_member is service-role only and stores language', async () => 
     await db.asAdmin()
     const m = await db.one('select role, display_name, language from members where user_id=$1', [id])
     expect(m).toEqual({ role: 'kitchen', display_name: 'Kitchen', language: 'es' })
+  })
+})
+
+test('kitchen can run the app join: instances with their chore and assignee counts', async () => {
+  await withTx(async (db) => {
+    const fam = await seedFamily(db, { kitchen: true })
+    await seedChore(db, fam, { title: 'Shared', assignees: ['Maya', 'Leo'] })
+    await seedChore(db, fam, { title: 'Solo', assignees: ['Maya'] })
+    await db.at('2026-11-30T20:00:00Z')
+    await db.asService()
+    await db.q('select run_daily_jobs()')
+    await db.as(fam.kitchen)
+    const rows = await db.q(`select i.title, c.id as chore, c.time_of_day,
+        (select count(*) from chore_assignees a where a.chore_id = c.id)::int as n
+      from chore_instances i left join chores c on c.id = i.chore_id`)
+    expect(rows.length).toBeGreaterThanOrEqual(2)
+    expect(rows.every((r) => r.chore !== null)).toBe(true)
+    expect(new Set(rows.filter((r) => r.title === 'Shared').map((r) => r.n))).toEqual(new Set([2]))
+    expect(new Set(rows.filter((r) => r.title === 'Solo').map((r) => r.n))).toEqual(new Set([1]))
   })
 })
