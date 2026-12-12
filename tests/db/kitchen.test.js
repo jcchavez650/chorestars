@@ -154,3 +154,26 @@ test('kitchen can run the app join: instances with their chore and assignee coun
     expect(new Set(rows.filter((r) => r.title === 'Solo').map((r) => r.n))).toEqual(new Set([1]))
   })
 })
+
+test('kitchen may call ensure_instances (idempotent, own family, today/yesterday only)', async () => {
+  await withTx(async (db) => {
+    const fam = await seedKitchen(db)
+    const other = await seedKitchen(db)
+    const otherBefore = await ownCount(db, other.familyId)
+    const before = await ownCount(db, fam.familyId)
+    await db.as(fam.kitchen)
+    // Allowed, and a repeat creates nothing new.
+    expect(await db.err('select ensure_instances($1, $2)', [fam.familyId, '2026-11-30'])).toBeNull()
+    expect(await db.err('select ensure_instances($1, $2)', [fam.familyId, '2026-11-30'])).toBeNull()
+    expect(await db.err('select ensure_instances($1, $2)', [fam.familyId, '2026-11-29'])).toBeNull()
+    // Not another family, not other dates.
+    expect(await db.err('select ensure_instances($1, $2)', [other.familyId, '2026-11-30'])).toMatch(/not_your_family/)
+    expect(await db.err('select ensure_instances($1, $2)', [fam.familyId, '2026-12-25'])).toMatch(/invalid_date/)
+    expect(await db.err('select ensure_instances($1, $2)', [fam.familyId, '2026-10-01'])).toMatch(/invalid_date/)
+    expect(await ownCount(db, other.familyId)).toBe(otherBefore)
+    await db.as(fam.kitchen)
+    const days = (await db.q('select distinct day::text from chore_instances order by 1')).map((r) => r.day)
+    expect(days.every((d) => d >= '2026-11-29' && d <= '2026-11-30')).toBe(true)
+    expect(await ownCount(db, fam.familyId)).toBeGreaterThanOrEqual(before)
+  })
+})

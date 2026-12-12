@@ -19,9 +19,18 @@ export function AuthProvider({ children }) {
     try {
       const me = await api.getMe()
       setState({ loading: false, session, me })
-    } catch {
-      // Signed in but the profile can't be fetched (network down): keep the session, don't fall back to Welcome, retry.
-      setState((prev) => ({ loading: !prev.me, session, me: prev.me }))
+    } catch (err) {
+      const offline = err?.message === 'network' || (typeof navigator !== 'undefined' && navigator.onLine === false)
+      if (!offline) {
+        setState({ loading: false, session: null, me: null })
+        return
+      }
+      // Signed in but the network is down: keep the session, don't fall back to Welcome, retry.
+      // The previous profile is reused only if it belongs to this same user.
+      setState((prev) => {
+        const me = prev.session?.user?.id === session.user.id ? prev.me : null
+        return { loading: !me, session, me }
+      })
       retryTimer.current = setTimeout(() => { refresh().catch(() => {}) }, 30_000)
     }
   }, [])

@@ -4,7 +4,8 @@
   position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 32%; gap: 20px; padding: 20px;
   background: var(--k-bg); color: var(--k-ink); overflow: hidden; user-select: none; cursor: default;
 }
-.kitchen.night { grid-template-columns: minmax(0, 1fr); filter: brightness(.45); }
+.kitchen.night { grid-template-columns: minmax(0, 1fr); }
+.kitchen.night > :not(.k-exit-backdrop) { filter: brightness(.45); } /* dim the screen, not the Exit dialog */
 .kitchen.night .k-header, .kitchen.night .k-card { color: var(--k-muted); }
 
 .k-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }

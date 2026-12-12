@@ -15,7 +15,9 @@ import './kitchen.css'
 const MINUTE = 60_000
 const CHORES_EVERY = 5 * MINUTE
 const WEATHER_EVERY = 30 * MINUTE
-const PHOTOS_EVERY = 15 * MINUTE
+// Realtime can't deliver a photo that a parent just hid (the new row fails the kitchen's RLS), so poll every minute.
+const PHOTOS_EVERY = MINUTE
+const PHOTOS_DEBOUNCE = 1_500
 
 /** The always-on, view-only kitchen display. `reload` is injectable so tests can observe the daily reload. */
 const defaultReload = () => window.location.reload()
@@ -100,10 +102,16 @@ export default function KitchenScreen({ reload = defaultReload }) {
     return () => clearInterval(id)
   }, [loadPhotos])
 
-  useEffect(() => api.subscribeFamily(me.family_id, (payload) => {
-    if (payload?.table === 'family_photos') loadPhotos()
-    else loadChores()
-  }), [me.family_id, loadChores, loadPhotos])
+  useEffect(() => {
+    let photoTimer
+    const off = api.subscribeFamily(me.family_id, (payload) => {
+      if (payload?.table === 'family_photos') {
+        clearTimeout(photoTimer) // a burst of changes becomes one reload
+        photoTimer = setTimeout(loadPhotos, PHOTOS_DEBOUNCE)
+      } else loadChores()
+    })
+    return () => { off?.(); clearTimeout(photoTimer) }
+  }, [me.family_id, loadChores, loadPhotos])
 
   // Reload once a day at 03:00 to pick up new versions of the app. Only when the connection works and the last
   // chores fetch succeeded; otherwise wait for the next successful fetch (a reload offline could not sign back in).

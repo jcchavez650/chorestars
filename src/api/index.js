@@ -360,3 +360,7 @@ export async function savePushSubscription(sub) {
     { onConflict: 'endpoint' },
   ))
 }
+
+export async function deletePushSubscription(endpoint) {
+  await q(supabase.from('push_subscriptions').delete().eq('endpoint', endpoint))
+}

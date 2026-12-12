@@ -127,7 +127,7 @@ the app lands here automatically, and it can't reach `/parent` or `/kid`.
   minutes and at midnight in the family's time zone.
 - **Photos:** a panel on the right showing approved, non-hidden family photos,
   changing every 20 seconds with a crossfade. Order: the 10 newest first, then
-  the rest shuffled; the list refreshes every 15 minutes and immediately when a
+  the rest shuffled; the list refreshes every 60 seconds (realtime-triggered reloads are debounced by 1.5 s) and immediately when a
   photo is added or removed (realtime). With no photos yet, the panel shows a
   friendly empty state ("Share photos from the ChoreStars app").
 - **Night mode:** from 10pm to 6am family time, the screen dims (dark

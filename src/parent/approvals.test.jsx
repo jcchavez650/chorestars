@@ -209,3 +209,12 @@ test('pending photos count toward the Approvals badge, counted without signing U
   expect(api.countPendingPhotos).toHaveBeenCalled()
   expect(api.listPendingPhotos).not.toHaveBeenCalled()
 })
+
+test('a failing photo query does not hide chore approvals or break the badge', async () => {
+  api.listPendingPhotos.mockRejectedValue(new Error('boom'))
+  api.countPendingPhotos.mockRejectedValue(new Error('boom'))
+  renderAs(PAT, <ParentApp />, { route: '/parent' })
+  expect(await screen.findByText('Make bed')).toBeInTheDocument()
+  expect(await screen.findByLabelText('1 waiting')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})

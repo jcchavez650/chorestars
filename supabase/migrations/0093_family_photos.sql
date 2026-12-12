@@ -18,6 +18,7 @@ create index family_photos_family_status on public.family_photos (family_id, sta
 
 alter table public.family_photos enable row level security;
 -- Reads only; every write goes through the RPCs below.
+revoke all on public.family_photos from anon, authenticated;
 grant select on public.family_photos to authenticated;
 
 create policy family_photos_select on public.family_photos for select to authenticated

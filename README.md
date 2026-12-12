@@ -37,7 +37,7 @@ login settings, and one family code. The website's public Supabase settings are 
 
 To set up a **different** Supabase project from scratch:
 
-1. `npx supabase link --project-ref <ref>` then `npx supabase db push` (this applies every migration, including the kitchen role, family photos, weather location, and the Supabase-only `0092_photo_schedules.sql`)
+1. `npx supabase link --project-ref <ref>` then `npx supabase db push` (this applies every migration, including the kitchen role, family photos, weather location, and the Supabase-only `0095_photo_schedules.sql`)
 2. `npx supabase functions deploy create-kid reset-kid-pin purge-photos send-push create-kitchen remove-kitchen`
 3. Notification keys: `npx web-push generate-vapid-keys`, then
    `npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=https://your-site/ CHORESTARS_CRON_SECRET=<long random string>`
@@ -69,18 +69,20 @@ The app is published by `.github/workflows/deploy.yml` whenever changes reach `m
 
 ## Kitchen screen setup
 
-1. On the tablet, open the app and sign in as a parent.
-2. Go to *Family → Set up kitchen screen*. The tablet now shows the kitchen screen.
-3. Add it to the home screen.
-4. Lock it to the app: on an iPad turn on *Guided Access*; on Android use *Fully Kiosk Browser* with keep-awake turned on.
-5. In *Family* settings, set *Weather location* to Stockton.
+1. In *Family* settings, set *Weather location* to Stockton (do this first, or from a parent's phone; the tablet in kitchen mode can't open Family settings).
+2. On the tablet, open the app and sign in as a parent.
+3. Go to *Family → Set up kitchen screen*. The tablet now shows the kitchen screen.
+4. Add it to the home screen.
+5. Lock it to the app: on an iPad turn on *Guided Access*; on Android use *Fully Kiosk Browser* with keep-awake turned on.
 
 To leave kitchen mode, tap the small *Exit* link and enter a parent's email and password.
 This also removes the kitchen sign-in, so set it up again from *Family* to return.
 
-If you're updating an existing project, run `npx supabase db push` (migrations `0017`–`0019` and
-`0092_photo_schedules.sql`) and redeploy the changed functions:
-`npx supabase functions deploy create-kitchen remove-kitchen purge-photos send-push`.
+If you're updating an existing project, do these in order:
+
+1. `npx supabase db push` (migrations `0092`–`0094` and `0095_photo_schedules.sql`)
+2. `npx supabase functions deploy create-kitchen remove-kitchen purge-photos send-push`
+3. Merge to `main`, which publishes the site (the new site reads database columns that step 1 adds).
 
 ## Family photos
 

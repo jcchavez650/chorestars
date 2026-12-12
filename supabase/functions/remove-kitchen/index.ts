@@ -10,7 +10,8 @@ Deno.serve(async (req) => {
 
   try {
     return json({ removed: await removeKitchen(admin, parent.familyId) })
-  } catch {
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e)) // message only, never credentials or request bodies
     return json({ error: 'remove_failed' }, 500)
   }
 })

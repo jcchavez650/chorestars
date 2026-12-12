@@ -21,7 +21,7 @@ export default function ParentApp() {
     const [s, r, p] = await Promise.all([
       api.listPendingSubmissions(),
       api.listRedemptions({ status: 'pending' }),
-      api.countPendingPhotos(),
+      Promise.resolve(api.countPendingPhotos()).catch(() => 0),
     ])
     setWaiting((s?.length ?? 0) + (r?.length ?? 0) + (p ?? 0))
   }, [])

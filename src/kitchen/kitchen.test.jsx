@@ -180,6 +180,29 @@ test('rotates photos every 20 seconds', async () => {
   expect(src()).toBe('https://photos.test/b.jpg')
 })
 
+test('refreshes the photo list every 60 seconds', async () => {
+  await mount()
+  const n = api.listKitchenPhotos.mock.calls.length
+  await tick(59_000)
+  expect(api.listKitchenPhotos.mock.calls.length).toBe(n)
+  await tick(1_000)
+  expect(api.listKitchenPhotos.mock.calls.length).toBe(n + 1)
+})
+
+test('several realtime photo events within 1.5 seconds cause one photo reload', async () => {
+  await mount()
+  const n = api.listKitchenPhotos.mock.calls.length
+  for (let i = 0; i < 4; i++) {
+    await act(async () => { realtime({ table: 'family_photos' }) })
+    await tick(300)
+  }
+  expect(api.listKitchenPhotos.mock.calls.length).toBe(n) // still waiting for the burst to end
+  await tick(1_500)
+  expect(api.listKitchenPhotos.mock.calls.length).toBe(n + 1)
+  await tick(1_500)
+  expect(api.listKitchenPhotos.mock.calls.length).toBe(n + 1)
+})
+
 test('shows the empty state with no photos', async () => {
   await mount()
   expect(screen.getByText('Share photos from the ChoreStars app')).toBeInTheDocument()

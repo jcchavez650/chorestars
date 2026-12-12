@@ -4,6 +4,7 @@ import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import { useT } from '../i18n/index.jsx'
+import { disablePush } from '../lib/push.js'
 
 // Turn this device into the kitchen screen, or remove the family's kitchen account.
 export default function KitchenSetup() {
@@ -29,6 +30,8 @@ export default function KitchenSetup() {
     setError('')
     try {
       const { email, password } = await api.createKitchen() // credentials stay in this scope only
+      // Parent notifications must not show up on the kitchen tablet.
+      await disablePush({ remove: api.deletePushSubscription })
       await api.signInKitchen(email, password)
       await refresh()
       navigate('/')

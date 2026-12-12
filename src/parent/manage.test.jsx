@@ -148,6 +148,46 @@ test('declining the set up confirm does nothing', async () => {
   confirm.mockRestore()
 })
 
+test("set up drops this device's push subscription before signing in as kitchen", async () => {
+  const calls = []
+  const sub = { endpoint: 'https://push.example/1', unsubscribe: vi.fn(async () => { calls.push('unsubscribe') }) }
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => sub } }) },
+  })
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockImplementation(async () => { calls.push('create'); return { email: 'e', password: 'p' } })
+  api.deletePushSubscription.mockImplementation(async () => { calls.push('deleteRow') })
+  api.signInKitchen.mockImplementation(async () => { calls.push('signIn') })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const refresh = vi.fn(async () => {})
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings', refresh })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  await waitFor(() => expect(refresh).toHaveBeenCalled())
+  expect(api.deletePushSubscription).toHaveBeenCalledWith('https://push.example/1')
+  expect(calls).toEqual(['create', 'unsubscribe', 'deleteRow', 'signIn'])
+  delete navigator.serviceWorker
+  confirm.mockRestore()
+})
+
+test('a push cleanup failure does not block kitchen set up', async () => {
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    get: () => ({ get ready() { return Promise.reject(new Error('no sw')) } }),
+  })
+  api.getKitchenStatus.mockResolvedValue(null)
+  api.createKitchen.mockResolvedValue({ email: 'e', password: 'p' })
+  api.signInKitchen.mockResolvedValue(null)
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const refresh = vi.fn(async () => {})
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings', refresh })
+  await userEvent.click(await screen.findByRole('button', { name: /set up kitchen screen/i }))
+  await waitFor(() => expect(refresh).toHaveBeenCalled())
+  expect(api.signInKitchen).toHaveBeenCalled()
+  delete navigator.serviceWorker
+  confirm.mockRestore()
+})
+
 test('the Set up button is disabled while the request is in flight', async () => {
   api.getKitchenStatus.mockResolvedValue(null)
   let release

@@ -12,7 +12,8 @@ Deno.serve(async (req) => {
   const { data: me } = await admin.from('members').select('language').eq('user_id', parent.userId).maybeSingle()
   try {
     return json(await replaceKitchen(admin, parent.familyId, me?.language === 'es' ? 'es' : 'en'))
-  } catch {
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e)) // message only, never credentials or request bodies
     return json({ error: 'create_failed' }, 500)
   }
 })

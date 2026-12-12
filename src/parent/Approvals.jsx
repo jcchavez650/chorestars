@@ -114,7 +114,7 @@ export default function Approvals() {
         api.listRedemptions({ status: 'pending' }),
         api.getBalances(),
         api.listMembers(),
-        api.listPendingPhotos(),
+        Promise.resolve(api.listPendingPhotos()).catch(() => []), // a failing photo query must not hide chores or redemptions
       ])
       setSubs(s ?? [])
       setRequests(r ?? [])
