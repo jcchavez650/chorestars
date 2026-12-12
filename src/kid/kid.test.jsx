@@ -164,3 +164,78 @@ test('an English-speaking kid still sees the English name', async () => {
   expect(await screen.findByText('Make bed')).toBeInTheDocument()
   expect(screen.queryByText('Tender la cama')).not.toBeInTheDocument()
 })
+
+describe('sharing photos to the kitchen screen', () => {
+  beforeEach(() => {
+    api.listInstances.mockResolvedValue([])
+    api.listMyPhotos.mockResolvedValue([])
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+  })
+  afterEach(() => {
+    delete URL.createObjectURL
+    delete URL.revokeObjectURL
+    vi.restoreAllMocks()
+  })
+
+  test('choosing a photo shows a preview and Share sends it', async () => {
+    api.sharePhoto.mockResolvedValue('p1')
+    renderAs(MAYA, <KidApp />, { route: '/kid/photos' })
+    const file = photo()
+    await userEvent.upload(await screen.findByLabelText('Choose a photo'), file)
+    expect(await screen.findByAltText('Photo to share')).toHaveAttribute('src', 'blob:preview')
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }))
+    await waitFor(() => expect(api.sharePhoto).toHaveBeenCalledWith(file, MAYA))
+    await waitFor(() => expect(screen.queryByAltText('Photo to share')).not.toBeInTheDocument())
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+    expect(api.listMyPhotos.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  test('my photos show Waiting, On the kitchen screen, and Not approved labels', async () => {
+    api.listMyPhotos.mockResolvedValue([
+      { id: 'a', status: 'pending', hidden: false, created_at: '2026-11-30T10:00:00Z', url: 'https://x/a.jpg' },
+      { id: 'b', status: 'approved', hidden: false, created_at: '2026-11-29T10:00:00Z', url: 'https://x/b.jpg' },
+      { id: 'c', status: 'declined', hidden: false, created_at: '2026-11-28T10:00:00Z', url: 'https://x/c.jpg' },
+      { id: 'd', status: 'approved', hidden: true, created_at: '2026-11-27T10:00:00Z', url: null },
+    ])
+    renderAs(MAYA, <KidApp />, { route: '/kid/photos' })
+    expect(await screen.findByText('Waiting')).toBeInTheDocument()
+    expect(screen.getByText('On the kitchen screen')).toBeInTheDocument()
+    expect(screen.getByText('Not approved')).toBeInTheDocument()
+    expect(screen.getByText('Not on the screen right now')).toBeInTheDocument()
+  })
+
+  test('a waiting photo can be deleted, and an approved one cannot', async () => {
+    api.listMyPhotos
+      .mockResolvedValueOnce([
+        { id: 'a', status: 'pending', hidden: false, created_at: '2026-11-30T10:00:00Z', url: 'https://x/a.jpg' },
+        { id: 'b', status: 'approved', hidden: false, created_at: '2026-11-29T10:00:00Z', url: 'https://x/b.jpg' },
+      ])
+      .mockResolvedValue([{ id: 'b', status: 'approved', hidden: false, created_at: '2026-11-29T10:00:00Z', url: 'https://x/b.jpg' }])
+    api.deletePhoto.mockResolvedValue(undefined)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAs(MAYA, <KidApp />, { route: '/kid/photos' })
+    expect(await screen.findAllByRole('button', { name: 'Delete' })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(api.deletePhoto).toHaveBeenCalledWith('a'))
+    await waitFor(() => expect(screen.queryByText('Waiting')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+
+  test('declining the delete confirmation keeps the photo', async () => {
+    api.listMyPhotos.mockResolvedValue([{ id: 'a', status: 'pending', hidden: false, created_at: '2026-11-30T10:00:00Z', url: 'https://x/a.jpg' }])
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderAs(MAYA, <KidApp />, { route: '/kid/photos' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    expect(api.deletePhoto).not.toHaveBeenCalled()
+  })
+
+  test('an upload failure shows the friendly upload_failed message', async () => {
+    api.sharePhoto.mockRejectedValue(new Error('upload_failed'))
+    renderAs(MAYA, <KidApp />, { route: '/kid/photos' })
+    await userEvent.upload(await screen.findByLabelText('Choose a photo'), photo())
+    await userEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    expect(await screen.findByText('Upload failed, try again')).toBeInTheDocument()
+    expect(screen.getByAltText('Photo to share')).toBeInTheDocument() // can retry
+  })
+})

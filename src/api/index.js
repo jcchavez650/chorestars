@@ -250,6 +250,15 @@ export async function listPendingPhotos() {
   return withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).eq('status', 'pending').order('created_at')))
 }
 
+/** The signed-in kid's own shared photos (RLS limits the select to their uploads), newest first. */
+export async function listMyPhotos() {
+  const rows = await withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).order('created_at', { ascending: false })))
+  return rows.map(({ id, status, hidden, created_at, url }) => ({ id, status, hidden, created_at, url }))
+}
+
+/** A kid shares a photo for the kitchen screen; it waits for a parent's approval. Returns the photo id. */
+export const sharePhoto = (file, me) => prepareAndSend(file, me, 'share')
+
 /** How many kid photos wait for a decision. Counts only: no URLs are signed. */
 export async function countPendingPhotos() {
   const { count, error } = await supabase.from('family_photos').select('id', { count: 'exact', head: true }).eq('status', 'pending')
