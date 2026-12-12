@@ -91,3 +91,22 @@ test('add_kid_member is only callable by the service role', async () => {
     expect(await db.one('select role, username from members where user_id=$1', [k])).toEqual({ role: 'kid', username: 'ana' })
   })
 })
+
+test('a parent can set the weather location; a kid and the kitchen cannot', async () => {
+  await withTx(async (db) => {
+    const fam = await seedFamily(db, { kitchen: true })
+    const set = `update families set weather_place = 'Stockton, California', weather_lat = 37.9577, weather_lon = -121.2908 where id = $1 returning 1`
+    await db.as(fam.parents.Pat)
+    expect(await db.q(set, [fam.familyId])).toHaveLength(1)
+    expect(await db.one('select weather_place, weather_lat, weather_lon from families')).toEqual({
+      weather_place: 'Stockton, California', weather_lat: 37.9577, weather_lon: -121.2908,
+    })
+    for (const who of [fam.kids.Maya, fam.kitchen]) {
+      await db.as(who)
+      const e = await db.err(set, [fam.familyId])
+      expect(e || (await db.q(set, [fam.familyId])).length).toBeFalsy()
+    }
+    await db.asAdmin()
+    expect((await db.one('select weather_place from families where id = $1', [fam.familyId])).weather_place).toBe('Stockton, California')
+  })
+})

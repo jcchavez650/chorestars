@@ -67,7 +67,7 @@ export async function getMe() {
   const session = await getSession()
   if (!session) return null
   const row = await q(
-    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, families(name, timezone, cents_per_star)')
+    supabase.from('members').select('user_id, family_id, role, display_name, avatar, language, families(name, timezone, cents_per_star, weather_place, weather_lat, weather_lon)')
       .eq('user_id', session.user.id).maybeSingle(),
   )
   if (!row) return null

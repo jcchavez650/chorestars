@@ -98,6 +98,22 @@ test('choosing 10 stars per dollar saves cents_per_star 10', async () => {
   expect(api.updateFamily).toHaveBeenCalledWith('f1', expect.objectContaining({ cents_per_star: 10 }))
 })
 
+test('parent can search and save a weather location', async () => {
+  api.updateFamily.mockResolvedValue(null)
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ results: [{ name: 'Stockton', admin1: 'California', country: 'United States', latitude: 37.9577, longitude: -121.2908 }] }),
+  })
+  renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
+  await userEvent.type(await screen.findByLabelText(/weather location/i), 'Stockton')
+  await userEvent.click(screen.getByRole('button', { name: /search/i }))
+  await userEvent.click(await screen.findByRole('button', { name: /Stockton, California/ }))
+  expect(api.updateFamily).toHaveBeenCalledWith('f1', { weather_place: 'Stockton, California', weather_lat: 37.9577, weather_lon: -121.2908 })
+  expect(await screen.findByText(/weather location saved/i)).toBeInTheDocument()
+  globalThis.fetch.mockRestore()
+})
+
 test('invite a parent shows a join link', async () => {
   api.createInvite.mockResolvedValue('ABCD2345')
   renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
