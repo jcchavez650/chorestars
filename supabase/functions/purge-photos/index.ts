@@ -1,4 +1,5 @@
-// Scheduled daily (pg_cron + pg_net). Deletes proof photos 30 days after the chore was decided.
+// Scheduled daily (pg_cron + pg_net). Deletes proof photos 30 days after the chore was decided,
+// declined family photos 7 days after the decision, and unused uploads in both buckets.
 // Must be called with the shared cron secret header (see _shared/cron.ts).
 import { cors, json, serviceClient } from '../_shared/http.ts'
 import { hasCronSecret } from '../_shared/cron.ts'
@@ -30,5 +31,26 @@ Deno.serve(async (req) => {
     if (rmError) return json({ error: rmError.message, purged, orphansRemoved }, 500)
     orphansRemoved += batch.length
   }
-  return json({ purged, orphansRemoved })
+
+  // Declined family photos (7 days after the decision): storage first, then the rows.
+  const { data: declined, error: declinedError } = await admin.rpc('declined_photos_to_purge')
+  if (declinedError) return json({ error: declinedError.message, purged, orphansRemoved }, 500)
+  let declinedRemoved = 0
+  for (const batch of chunk((declined ?? []) as { id: string; photo_path: string }[], 100)) {
+    const { error: rmError } = await admin.storage.from('family-photos').remove(batch.map((r) => r.photo_path))
+    if (rmError) return json({ error: rmError.message, purged, orphansRemoved, declinedRemoved }, 500)
+    const { error: delError } = await admin.rpc('delete_family_photo_rows', { ids: batch.map((r) => r.id) })
+    if (delError) return json({ error: delError.message, purged, orphansRemoved, declinedRemoved }, 500)
+    declinedRemoved += batch.length
+  }
+  // Family photo uploads that no row uses (sharing failed after the upload).
+  const { data: familyOrphans, error: familyOrphanError } = await admin.rpc('orphan_family_photos')
+  if (familyOrphanError) return json({ error: familyOrphanError.message, purged, orphansRemoved, declinedRemoved }, 500)
+  let familyOrphansRemoved = 0
+  for (const batch of chunk(((familyOrphans ?? []) as { name: string }[]).map((o) => o.name), 100)) {
+    const { error: rmError } = await admin.storage.from('family-photos').remove(batch)
+    if (rmError) return json({ error: rmError.message, purged, orphansRemoved, declinedRemoved, familyOrphansRemoved }, 500)
+    familyOrphansRemoved += batch.length
+  }
+  return json({ purged, orphansRemoved, declinedRemoved, familyOrphansRemoved })
 })
