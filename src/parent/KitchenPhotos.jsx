@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { useAuth } from '../auth/AuthProvider.jsx'
@@ -14,6 +14,7 @@ export default function KitchenPhotos() {
   const [queue, setQueue] = useState([]) // [{ name, state: 'sending' | 'done' | 'error', error }]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const adding = useRef(false) // a batch add is in flight: realtime reloads wait until it ends
 
   const load = useCallback(async () => {
     try {
@@ -28,7 +29,7 @@ export default function KitchenPhotos() {
 
   useEffect(() => {
     load()
-    const off = api.subscribeFamily(me.family_id, () => load())
+    const off = api.subscribeFamily(me.family_id, () => { if (!adding.current) load() })
     return () => off?.()
   }, [load, me.family_id])
 
@@ -38,11 +39,17 @@ export default function KitchenPhotos() {
     const files = [...e.target.files]
     e.target.value = ''
     if (!files.length) return
+    adding.current = true
     setBusy(true)
     setError('')
     setQueue(files.map((f) => ({ name: f.name, state: 'sending' })))
-    const results = await api.addPhotos(files, me, (i, state, err) =>
-      setQueue((q) => q.map((item, n) => (n === i ? { ...item, state, error: err } : item))))
+    let results
+    try {
+      results = await api.addPhotos(files, me, (i, state, err) =>
+        setQueue((q) => q.map((item, n) => (n === i ? { ...item, state, error: err } : item))))
+    } finally {
+      adding.current = false
+    }
     // Also settle from the final results, so the list is right even if no progress events arrived.
     setQueue(files.map((f, i) => (results?.[i]?.error
       ? { name: f.name, state: 'error', error: results[i].error }

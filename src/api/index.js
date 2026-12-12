@@ -184,20 +184,22 @@ export async function familyPhotoUrl(path) {
   return data.signedUrl
 }
 
+/** Sign many paths in one call. Returns a Map path -> url; paths that could not be signed are absent. */
+async function signPaths(paths) {
+  if (!paths.length) return new Map()
+  const data = await q(supabase.storage.from('family-photos').createSignedUrls(paths, 3600))
+  return new Map(data.filter((d) => d.signedUrl && !d.error).map((d) => [d.path, d.signedUrl]))
+}
+
 /** Approved, visible family photos with signed URLs (valid 1 h), newest first. The kitchen's RLS shows nothing else. */
 export async function listKitchenPhotos() {
   const rows = await q(
     supabase.from('family_photos').select('id, photo_path, created_at')
       .eq('status', 'approved').eq('hidden', false).order('created_at', { ascending: false }),
   )
-  const photos = await Promise.all(rows.map(async (r) => {
-    try {
-      return { id: r.id, created_at: r.created_at, url: await familyPhotoUrl(r.photo_path) }
-    } catch {
-      return null // a file that cannot be signed (just deleted) is skipped
-    }
-  }))
-  return photos.filter(Boolean)
+  const urls = await signPaths(rows.map((r) => r.photo_path))
+  // a file that cannot be signed (just deleted) is skipped
+  return rows.filter((r) => urls.has(r.photo_path)).map((r) => ({ id: r.id, created_at: r.created_at, url: urls.get(r.photo_path) }))
 }
 
 /** Upload a compressed photo to the family bucket and return its path. Throws 'upload_failed'. */
@@ -232,14 +234,8 @@ export async function addPhotos(files, me, onProgress) {
 }
 
 async function withUrls(rows) {
-  const photos = await Promise.all(rows.map(async ({ photo_path, ...r }) => {
-    try {
-      return { ...r, url: await familyPhotoUrl(photo_path) }
-    } catch {
-      return { ...r, url: null }
-    }
-  }))
-  return photos
+  const urls = await signPaths(rows.map((r) => r.photo_path)).catch(() => new Map()) // parents still see placeholders
+  return rows.map(({ photo_path, ...r }) => ({ ...r, url: urls.get(photo_path) ?? null }))
 }
 
 const PHOTO_COLS = 'id, photo_path, status, hidden, uploaded_by, created_at'
@@ -252,6 +248,13 @@ export async function listFamilyPhotos() {
 /** Photos kids shared that still wait for a decision, oldest first. */
 export async function listPendingPhotos() {
   return withUrls(await q(supabase.from('family_photos').select(PHOTO_COLS).eq('status', 'pending').order('created_at')))
+}
+
+/** How many kid photos wait for a decision. Counts only: no URLs are signed. */
+export async function countPendingPhotos() {
+  const { count, error } = await supabase.from('family_photos').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+  if (error) fail(error)
+  return count ?? 0
 }
 
 export const decidePhoto = (id, approve) => rpc('decide_photo', { photo: id, approve })

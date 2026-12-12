@@ -25,6 +25,7 @@ beforeEach(() => {
   api.listRedemptions.mockResolvedValue([])
   api.getBalances.mockResolvedValue({ maya: { stars: 5, available: 5, owedCents: 450 }, leo: { stars: 0, available: 0, owedCents: 0 } })
   api.listPendingPhotos.mockResolvedValue([])
+  api.countPendingPhotos.mockResolvedValue(0)
   api.listInstances.mockResolvedValue([])
   api.listChores.mockResolvedValue([])
   api.ensureInstances.mockResolvedValue(null)
@@ -197,10 +198,14 @@ test('declining calls decidePhoto(id, false)', async () => {
   expect(api.decidePhoto).toHaveBeenCalledWith('p1', false)
 })
 
-test('pending photos count toward the Approvals badge', async () => {
-  api.listPendingPhotos.mockResolvedValue([pend(), pend({ id: 'p2' })])
+test('pending photos count toward the Approvals badge, counted without signing URLs', async () => {
+  api.countPendingPhotos.mockResolvedValue(2)
+  api.listFamilyPhotos.mockResolvedValue([])
   api.listRedemptions.mockResolvedValue([{ id: 'r1', kid_id: 'maya', kind: 'cash', cents: 100, stars: 1, status: 'pending' }])
-  renderAs(PAT, <ParentApp />, { route: '/parent' })
+  // On the photos screen, so only the badge could ask for pending photos.
+  renderAs(PAT, <ParentApp />, { route: '/parent/photos' })
   // 1 pending submission + 1 pending redemption + 2 pending photos
   expect(await screen.findByLabelText('4 waiting')).toBeInTheDocument()
+  expect(api.countPendingPhotos).toHaveBeenCalled()
+  expect(api.listPendingPhotos).not.toHaveBeenCalled()
 })

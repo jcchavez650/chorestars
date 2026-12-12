@@ -264,8 +264,9 @@ test('a reward can be saved with a Spanish name, and a blank one is stored as em
 
 const photo = (o = {}) => ({ id: 'p1', status: 'approved', hidden: false, uploaded_by: 'maya', created_at: '2026-11-30T18:00:00Z', url: 'https://example.invalid/p1.jpg', ...o })
 
+let realtime
 function openPhotos() {
-  api.subscribeFamily.mockImplementation(() => () => {})
+  api.subscribeFamily.mockImplementation((_f, cb) => { realtime = cb; return () => {} })
   return renderAs(PAT, <KitchenPhotos />, { route: '/parent/photos' })
 }
 
@@ -332,4 +333,20 @@ test('Family settings links to the kitchen photos screen', async () => {
   api.getKitchenStatus.mockResolvedValue(null)
   renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
   expect(await screen.findByRole('link', { name: /kitchen photos/i })).toHaveAttribute('href', '/parent/photos')
+})
+
+test('realtime reloads wait while a batch add is in flight, then reload once', async () => {
+  api.listFamilyPhotos.mockResolvedValue([])
+  let finish
+  api.addPhotos.mockReturnValue(new Promise((r) => { finish = r }))
+  openPhotos()
+  const input = await screen.findByLabelText('Add photos')
+  await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(1))
+  await userEvent.upload(input, [new File(['a'], 'a.jpg', { type: 'image/jpeg' })])
+  realtime(); realtime(); realtime()
+  expect(api.listFamilyPhotos).toHaveBeenCalledTimes(1)
+  finish([{ file: null }])
+  await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(2))
+  realtime()
+  await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(3))
 })
