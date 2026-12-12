@@ -1,7 +1,7 @@
 # Kitchen Screen + Family Photos — Design
 
 Date: 2026-12-12
-Status: Approved in conversation by the owner (JC); awaiting review of this write-up
+Status: Approved in conversation by the owner (JC); builder check done; awaiting owner review of this write-up
 
 ## Intent
 
@@ -117,6 +117,9 @@ the app lands here automatically, and it can't reach `/parent` or `/kid`.
   - Excused rows are shown greyed out. Missed doesn't occur for today.
   
   Each kid's card ends with "X of Y done", where Y leaves out excused rows.
+  *Builder's call:* a kid's count covers only that kid's own (single-assignee)
+  chores. The Shared card has its own "X of Y done", so claiming a shared chore
+  doesn't change a kid's count.
   "Today" means instances whose window covers today's date (same rule as
   `DayChores`: `window_start <= today <= day`), so one-time chores still in their
   window are included. The cards subscribe to realtime changes on
@@ -156,6 +159,11 @@ the app lands here automatically, and it can't reach `/parent` or `/kid`.
 - **Leaving kitchen mode:** a small "Exit" link in the corner of the kitchen
   screen asks for a parent's email and password, then signs in as that parent.
   It doesn't just sign out, so a kid can't drop the screen to the welcome page.
+  *Builder's call:* because the kitchen password is never stored, Exit also
+  deletes the kitchen account (the same as Remove), so no unused account is
+  left behind. Going back to kitchen mode means tapping **Set up kitchen
+  screen** again on that device, which takes one tap while a parent is signed
+  in.
 - **What it can read** (new RLS policies, read-only):
   - `families` (own), `members` (own family: names and avatars for the cards)
   - `chore_instances` for its family (all kids)
