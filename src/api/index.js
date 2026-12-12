@@ -156,6 +156,28 @@ export async function photoUrl(path) {
   return data.signedUrl
 }
 
+// ---------- family photos (kitchen screen) ----------
+export async function familyPhotoUrl(path) {
+  const data = await q(supabase.storage.from('family-photos').createSignedUrl(path, 3600))
+  return data.signedUrl
+}
+
+/** Approved, visible family photos with signed URLs (valid 1 h), newest first. The kitchen's RLS shows nothing else. */
+export async function listKitchenPhotos() {
+  const rows = await q(
+    supabase.from('family_photos').select('id, photo_path, created_at')
+      .eq('status', 'approved').eq('hidden', false).order('created_at', { ascending: false }),
+  )
+  const photos = await Promise.all(rows.map(async (r) => {
+    try {
+      return { id: r.id, created_at: r.created_at, url: await familyPhotoUrl(r.photo_path) }
+    } catch {
+      return null // a file that cannot be signed (just deleted) is skipped
+    }
+  }))
+  return photos.filter(Boolean)
+}
+
 // ---------- approvals and overrides ----------
 export async function listPendingSubmissions() {
   return q(
@@ -224,7 +246,7 @@ export function subscribeFamily(familyId, onChange) {
   // Unique name per subscriber: supabase-js returns an existing channel for a repeated name,
   // and adding listeners to an already-subscribed channel throws (blank screen).
   const channel = supabase.channel(`family-${familyId}-${++channelSeq}`)
-  for (const table of ['chore_instances', 'submissions', 'redemptions']) {
+  for (const table of ['chore_instances', 'submissions', 'redemptions', 'family_photos']) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `family_id=eq.${familyId}` }, onChange)
   }
   channel.subscribe()

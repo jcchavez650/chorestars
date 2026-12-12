@@ -1,0 +1,56 @@
+/* Always-on kitchen display: landscape, dark, readable from across the room. Nothing here is meant to be tapped. */
+.kitchen {
+  --k-bg: #0f0c24; --k-card: #1b1640; --k-ink: #f4f1ff; --k-muted: #b2abd6; --k-line: #332c63;
+  position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 32%; gap: 20px; padding: 20px;
+  background: var(--k-bg); color: var(--k-ink); overflow: hidden; user-select: none; cursor: default;
+}
+.kitchen.night { grid-template-columns: minmax(0, 1fr); filter: brightness(.45); }
+.kitchen.night .k-header, .kitchen.night .k-card { color: var(--k-muted); }
+
+.k-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }
+.k-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.k-time { font-size: clamp(3.5rem, 9vw, 8rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.k-date { font-size: clamp(1.2rem, 2.6vw, 2.2rem); color: var(--k-muted); font-weight: 700; margin-top: 6px; }
+
+.k-weather { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+.k-day-head { font-size: 1.1rem; color: var(--k-muted); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.k-day-body { display: flex; align-items: center; gap: 10px; }
+.k-icon { font-size: clamp(2rem, 4vw, 3.4rem); }
+.k-temps { font-size: clamp(1.6rem, 3.2vw, 2.8rem); font-weight: 800; }
+.k-day-note { font-size: 1rem; color: var(--k-muted); }
+.k-rain::before { content: ' · '; }
+.k-stale { font-size: .9rem; color: var(--k-muted); align-self: flex-end; }
+.k-weather-hint { margin: 0; color: var(--k-muted); font-size: 1.1rem; }
+
+.k-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.k-card { background: var(--k-card); border: 1px solid var(--k-line); border-radius: 22px; padding: 16px 18px;
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.k-card-title { margin: 0 0 10px; font-size: clamp(1.4rem, 2.6vw, 2.2rem); }
+.k-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; overflow: hidden; }
+.k-row { display: flex; gap: 10px; align-items: flex-start; font-size: clamp(1.1rem, 2vw, 1.7rem); font-weight: 700; }
+.k-row.done .k-title { color: var(--k-muted); }
+.k-row.excused { opacity: .4; text-decoration: line-through; }
+.k-by { display: block; font-size: .7em; color: var(--k-muted); font-weight: 600; }
+.k-empty { color: var(--k-muted); font-size: 1.2rem; flex: 1; }
+.k-progress { margin-top: 10px; font-weight: 800; color: var(--k-muted); font-size: 1.1rem; }
+
+.k-photos { position: relative; border-radius: 22px; overflow: hidden; background: var(--k-card); min-height: 0; }
+.k-photo-blur { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(28px) brightness(.7); }
+.k-photo { position: relative; width: 100%; height: 100%; object-fit: contain; animation: k-fade 1s ease; }
+.k-photos-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--k-muted); font-size: 1.3rem; }
+.k-photos-icon { font-size: 4rem; }
+@keyframes k-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.k-offline { position: absolute; left: 20px; bottom: 14px; padding: 4px 12px; border-radius: 999px; background: #3f3110; color: #ffd36b; font-size: .9rem; font-weight: 800; }
+.k-corner { position: absolute; right: 24px; bottom: 14px; display: flex; gap: 10px; align-items: center; opacity: .55; }
+.k-corner .toggle { min-height: 28px; padding: 2px 10px; font-size: .8rem; }
+.k-exit-link { background: none; border: 0; color: var(--k-muted); font-size: .8rem; text-decoration: underline; cursor: pointer; }
+
+.k-exit-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .7); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.k-exit { background: var(--k-card); border: 1px solid var(--k-line); border-radius: 18px; padding: 24px; width: min(420px, 90vw); }
+.k-exit h2 { margin: 0 0 6px; }
+.k-exit-help { color: var(--k-muted); margin: 0 0 14px; }
+.k-exit label { display: block; margin-bottom: 10px; font-weight: 700; }
+.k-exit input { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 10px; border: 1px solid var(--k-line); background: var(--k-bg); }
+.k-exit-error { color: #ff8a9b; font-weight: 700; }
+.k-exit-actions { display: flex; gap: 10px; justify-content: flex-end; }
