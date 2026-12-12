@@ -221,6 +221,7 @@ export default {
   "kitchenSetup.remove": "Remove",
   "kitchenSetup.setUp": "Set up kitchen screen",
   "kitchenSetup.setUpOn": "Set up on {date}",
+  "kitchenSetup.title": "Kitchen screen",
   "nav.approvals": "Approvals",
   "nav.chores": "Chores",
   "nav.choresTitle": "Chores",

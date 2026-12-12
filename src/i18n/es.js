@@ -221,6 +221,7 @@ export default {
   "kitchenSetup.remove": "Quitar",
   "kitchenSetup.setUp": "Configurar pantalla de la cocina",
   "kitchenSetup.setUpOn": "Configurada el {date}",
+  "kitchenSetup.title": "Pantalla de la cocina",
   "nav.approvals": "Aprobaciones",
   "nav.chores": "Quehaceres",
   "nav.choresTitle": "Quehaceres",

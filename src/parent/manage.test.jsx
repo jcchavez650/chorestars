@@ -118,6 +118,7 @@ test("shows 'not set up' with a Set up button when there is no kitchen account",
   api.getKitchenStatus.mockResolvedValue(null)
   renderAs(PAT, <FamilySettings />, { route: '/parent/settings' })
   expect(await screen.findByText(/not set up/i)).toBeInTheDocument()
+  expect(screen.getByText('Kitchen screen')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /set up kitchen screen/i })).toBeEnabled()
 })
 
