@@ -5,6 +5,10 @@ own phone, and a parent approves it. Approved chores earn stars. Stars buy rewar
 the parents set up, or cash out for money at a rate the parents choose. Parents
 get a dashboard showing how each kid is doing.
 
+It also has a **kitchen screen**: a view-only display for a tablet in the kitchen that shows
+the clock, the weather for today and tomorrow, each kid's chores for today, and rotating
+family photos. Parents add photos, and kids can share photos too (a parent approves them first).
+
 It installs to the home screen on iPhone and Android (it's a PWA). It runs on
 **Supabase** (logins, database, photo storage) and is hosted on **GitHub Pages** at
 **https://jcchavez650.github.io/chorestars/**.
@@ -17,21 +21,23 @@ Design: [`docs/design.md`](docs/design.md) · Build plan: [`docs/implementation-
 |---|---|
 | `src/` | The React app (kid screens in `kid/`, parent screens in `parent/`) |
 | `src/api/index.js` | Every call the app makes to Supabase |
+| `src/kitchen/` | The kitchen screen (`#/kitchen`): clock, weather, chore cards, photo panel, exit dialog |
 | `src/lib/stats.js` | Dashboard math: completion rate, streaks, most missed |
 | `supabase/migrations/` | Database tables, safety rules, and all chore/star logic |
-| `supabase/functions/` | Server functions: create kid accounts, reset PINs, send notifications, delete old photos |
+| `supabase/functions/` | Server functions: create kid accounts, reset PINs, send notifications, delete old photos, set up and remove the kitchen screen |
+| `tests/fn/` | Tests for server function helpers (run with `npm test`) |
 | `tests/db/` | Database tests (run against a throwaway local Postgres) |
 | `e2e/` | Browser tests |
 
 ## Setup status
 
 Your Supabase project (`jwjckgwfhpslrhxfrubw`) is already set up:
-database tables and rules, the four server functions, notification keys, the hourly/nightly jobs,
+database tables and rules, the server functions, notification keys, the hourly/nightly jobs,
 login settings, and one family code. The website's public Supabase settings are in `.env.production`.
 
 To set up a **different** Supabase project from scratch:
 
-1. `npx supabase link --project-ref <ref>` then `npx supabase db push`
+1. `npx supabase link --project-ref <ref>` then `npx supabase db push` (this applies every migration, including the kitchen role, family photos, weather location, and the Supabase-only `0092_photo_schedules.sql`)
 2. `npx supabase functions deploy create-kid reset-kid-pin purge-photos send-push create-kitchen remove-kitchen`
 3. Notification keys: `npx web-push generate-vapid-keys`, then
    `npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=https://your-site/ CHORESTARS_CRON_SECRET=<long random string>`
@@ -61,6 +67,26 @@ The app is published by `.github/workflows/deploy.yml` whenever changes reach `m
 - **Kid:** open the link on their phone → *I'm a kid* → username + PIN. Add it to the home screen.
 - On iPhone, notifications only work after the app is added to the Home Screen and opened from there.
 
+## Kitchen screen setup
+
+1. On the tablet, open the app and sign in as a parent.
+2. Go to *Family → Set up kitchen screen*. The tablet now shows the kitchen screen.
+3. Add it to the home screen.
+4. Lock it to the app: on an iPad turn on *Guided Access*; on Android use *Fully Kiosk Browser* with keep-awake turned on.
+5. In *Family* settings, set *Weather location* to Stockton.
+
+To leave kitchen mode, tap the small *Exit* link and enter a parent's email and password.
+This also removes the kitchen sign-in, so set it up again from *Family* to return.
+
+If you're updating an existing project, run `npx supabase db push` (migrations `0017`–`0019` and
+`0092_photo_schedules.sql`) and redeploy the changed functions:
+`npx supabase functions deploy create-kitchen remove-kitchen purge-photos send-push`.
+
+## Family photos
+
+- **Parents:** *Family → Kitchen photos* to add photos, hide them, or delete them.
+- **Kids:** use the *Photos* tab to share a photo. It waits for a parent to approve it in the *Approvals* tab, then joins the kitchen rotation.
+
 ## Development
 
 ```bash
@@ -72,7 +98,7 @@ npm run dev                 # http://localhost:5173/chorestars/
 ### Tests
 
 ```bash
-npm test                    # app and logic tests (Vitest)
+npm test                    # app and logic tests (Vitest), including server function helpers in tests/fn/
 npm run db:start            # start a throwaway Postgres on port 54329 (needs Postgres 16 installed)
 npm run test:db             # database tests: safety rules, chores, stars, overrides, rewards
 npm run test:fn             # server function tests (Deno)
