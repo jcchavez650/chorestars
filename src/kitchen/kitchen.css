@@ -1,6 +1,6 @@
 /* Always-on kitchen display: landscape, dark, readable from across the room. Nothing here is meant to be tapped. */
 .kitchen {
-  --k-bg: #0f0c24; --k-card: #1b1640; --k-ink: #f4f1ff; --k-muted: #b2abd6; --k-line: #332c63;
+  --k-bg: #0b0a09; --k-card: #1a1715; --k-ink: #f7f2e7; --k-muted: #c4b79c; --k-line: #3a322a; --k-red: #c41e24; --k-gold: #d4b46a;
   position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 32%; gap: 20px; padding: 20px;
   background: var(--k-bg); color: var(--k-ink); overflow: hidden; user-select: none; cursor: default;
 }
@@ -55,3 +55,8 @@
 .k-exit input { display: block; width: 100%; margin-top: 4px; padding: 10px; border-radius: 10px; border: 1px solid var(--k-line); background: var(--k-bg); }
 .k-exit-error { color: #ff8a9b; font-weight: 700; }
 .k-exit-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* Team colors on the kitchen display */
+.kitchen { border-top: 8px solid var(--k-red); box-shadow: inset 0 4px 0 var(--k-gold); }
+.k-card { border-left: 5px solid var(--k-gold); }
+.k-day-head { color: var(--k-gold); font-family: "Oswald", "Arial Narrow", system-ui, sans-serif; }
