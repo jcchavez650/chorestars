@@ -34,7 +34,7 @@ test('a parent of the family removes the kitchen with their own session, then th
   clients.push(temp)
   await exitKitchen('pat@example.com', 'pw', 'f1')
   expect(temp.functions.invoke).toHaveBeenCalledWith('remove-kitchen', { body: undefined })
-  expect(temp.auth.signOut).toHaveBeenCalled()
+  expect(temp.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
   expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'pat@example.com', password: 'pw' })
 })
 
@@ -47,7 +47,7 @@ test.each([
   clients.push(temp)
   await expect(exitKitchen('x@example.com', 'pw', 'f1')).rejects.toThrow('not_family_parent')
   expect(temp.functions.invoke).not.toHaveBeenCalled()
-  expect(temp.auth.signOut).toHaveBeenCalled()
+  expect(temp.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
   expect(supabase.auth.signInWithPassword).not.toHaveBeenCalled()
 })
 

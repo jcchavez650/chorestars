@@ -115,7 +115,7 @@ export async function exitKitchen(email, password, familyId) {
     verified = true
     await invoke('remove-kitchen', undefined, temp)
   } finally {
-    try { await temp.auth.signOut() } catch { /* throwaway session; nothing to clean up */ }
+    try { await temp.auth.signOut({ scope: 'local' }) } catch { /* throwaway session; nothing to clean up */ }
   }
   if (verified) await signInParent(email, password)
 }
