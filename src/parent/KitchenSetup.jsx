@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import { useT } from '../i18n/index.jsx'
 import { disablePush } from '../lib/push.js'
+import { ThemePicker } from '../theme/index.jsx'
 
 // Turn this device into the kitchen screen, or remove the family's kitchen account.
 export default function KitchenSetup() {
@@ -42,6 +43,18 @@ export default function KitchenSetup() {
     }
   }
 
+  async function pickKitchenTheme(theme) {
+    setError('')
+    const before = status
+    setStatus({ ...status, theme }) // show it right away; put it back if saving fails
+    try {
+      await api.setKitchenTheme(status.user_id, theme)
+    } catch (err) {
+      setStatus(before)
+      setError(friendly(err, t))
+    }
+  }
+
   async function remove() {
     if (busy || !window.confirm(t('kitchenSetup.confirmRemove'))) return
     setBusy(true)
@@ -66,6 +79,8 @@ export default function KitchenSetup() {
       {status === undefined ? null : status ? (
         <>
           <p className="small">{t('kitchenSetup.setUpOn', { date })}</p>
+          <b className="small">{t('kitchenSetup.theme')}</b>
+          <ThemePicker value={status.theme} onPick={pickKitchenTheme} />
           <button className="btn" disabled={busy} onClick={remove}>{t('kitchenSetup.remove')}</button>
         </>
       ) : (

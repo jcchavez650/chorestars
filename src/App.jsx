@@ -9,6 +9,7 @@ import ParentApp from './parent/ParentApp.jsx'
 import KitchenScreen from './kitchen/KitchenScreen.jsx'
 import * as api from './api/index.js'
 import { I18nProvider, LanguageToggle, useT } from './i18n/index.jsx'
+import { ThemeProvider } from './theme/index.jsx'
 
 function Welcome() {
   const { t } = useT()
@@ -85,7 +86,15 @@ function WithLanguage({ children }) {
     await api.setMyLanguage(lang)
     await refresh()
   }
-  return <I18nProvider me={me} saveLanguage={save}>{children}</I18nProvider>
+  const saveTheme = async (theme) => {
+    await api.setMyTheme(theme)
+    await refresh()
+  }
+  return (
+    <I18nProvider me={me} saveLanguage={save}>
+      <ThemeProvider me={me} saveTheme={saveTheme}>{children}</ThemeProvider>
+    </I18nProvider>
+  )
 }
 
 export default function App() {
