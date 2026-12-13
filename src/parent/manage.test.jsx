@@ -38,11 +38,55 @@ test('weekly with no days picked shows an error and does not save', async () => 
   expect(api.saveChore).not.toHaveBeenCalled()
 })
 
-test('picking two kids marks the chore as shared', async () => {
+test('picking two kids asks whether each gets their own or it is shared, defaulting to their own', async () => {
+  await openForm()
+  await userEvent.click(screen.getByLabelText('Maya'))
+  expect(screen.queryByRole('radio', { name: /each kid gets their own/i })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByLabelText('Leo'))
+  expect(screen.getByRole('radio', { name: /each kid gets their own/i })).toBeChecked()
+  expect(screen.getByRole('radio', { name: /shared/i })).not.toBeChecked()
+})
+
+test('"each kid gets their own" creates a separate chore for every kid picked', async () => {
   await openForm()
   await userEvent.click(screen.getByLabelText('Maya'))
   await userEvent.click(screen.getByLabelText('Leo'))
-  expect(screen.getByText(/shared/i)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  await waitFor(() => expect(api.saveChore).toHaveBeenCalledTimes(2))
+  const calls = api.saveChore.mock.calls
+  expect(calls.map(([, kids]) => kids)).toEqual([['maya'], ['leo']])
+  for (const [chore] of calls) {
+    expect(chore).toMatchObject({ title: 'Clean garage', starts_on: '2026-11-30' })
+    expect(chore.id).toBeUndefined()
+  }
+})
+
+test('"shared" creates one chore for both kids', async () => {
+  await openForm()
+  await userEvent.click(screen.getByLabelText('Maya'))
+  await userEvent.click(screen.getByLabelText('Leo'))
+  await userEvent.click(screen.getByRole('radio', { name: /shared/i }))
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  await waitFor(() => expect(api.saveChore).toHaveBeenCalledTimes(1))
+  expect(api.saveChore.mock.calls[0][1]).toEqual(['maya', 'leo'])
+})
+
+test('editing a shared chore starts on "shared"; switching to "their own" keeps it for the first kid and copies it for the others', async () => {
+  Element.prototype.scrollIntoView = () => {}
+  api.listChores.mockResolvedValue([{ id: 'c9', family_id: 'f1', title: 'Dishes', title_es: 'Platos', emoji: '🍽', stars: 2, time_of_day: null,
+    repeat: 'daily', weekdays: null, due_date: null, starts_on: '2026-11-01', active: true, assignees: ['maya', 'leo'] }])
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  await userEvent.click(await screen.findByRole('button', { name: /^edit$/i }))
+  expect(screen.getByRole('radio', { name: /shared/i })).toBeChecked()
+  await userEvent.click(screen.getByRole('radio', { name: /each kid gets their own/i }))
+  await userEvent.click(screen.getByRole('button', { name: /save chore/i }))
+  await waitFor(() => expect(api.saveChore).toHaveBeenCalledTimes(2))
+  const [[first, firstKids], [copy, copyKids]] = api.saveChore.mock.calls
+  expect(first).toMatchObject({ id: 'c9', title: 'Dishes', starts_on: '2026-11-01' })
+  expect(firstKids).toEqual(['maya'])
+  expect(copy.id).toBeUndefined()
+  expect(copy).toMatchObject({ title: 'Dishes', title_es: 'Platos', stars: 2, starts_on: '2026-11-30' }) // copies start today
+  expect(copyKids).toEqual(['leo'])
 })
 
 test('a one-time chore is saved with a due date and no weekdays', async () => {

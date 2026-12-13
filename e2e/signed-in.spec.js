@@ -53,3 +53,15 @@ test('a signed-in kid sees their chores screen, not a blank page', async ({ page
   await expect(page.getByRole('heading', { name: 'Hi Maya!' })).toBeVisible()
   await expect(page.getByText(/No chores today/)).toBeVisible()
 })
+
+test('the add-chore form fits a phone screen without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const me = { user_id: '00000000-0000-0000-0000-0000000000aa', role: 'parent', display_name: 'Dad' }
+  await fakeSupabase(page, me)
+  await signIn(page, me)
+  await page.getByRole('link', { name: /^chores$/i }).click()
+  await page.getByRole('button', { name: /add a chore/i }).click()
+  await expect(page.getByLabel('Time (optional)')).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+})
