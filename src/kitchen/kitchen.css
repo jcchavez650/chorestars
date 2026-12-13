@@ -27,9 +27,14 @@
 .k-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
 .k-card { background: var(--k-card); border: 1px solid var(--k-line); border-radius: 22px; padding: 16px 18px;
   display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.k-card-title { margin: 0 0 10px; font-size: clamp(1.4rem, 2.6vw, 2.2rem); }
-.k-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; overflow: hidden; }
-.k-row { display: flex; gap: 10px; align-items: flex-start; font-size: clamp(1.1rem, 2vw, 1.7rem); font-weight: 700; }
+.k-card-title { margin: 0 0 10px; font-size: clamp(1.2rem, 2.2vw, 1.9rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; flex: 1; overflow: hidden; }
+.k-row { display: flex; gap: 8px; align-items: flex-start; font-size: clamp(.95rem, 1.55vw, 1.3rem); font-weight: 700; min-width: 0; }
+.k-chore { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
+.k-rows.dense { gap: 4px; }
+.k-rows.dense .k-row { font-size: clamp(.85rem, 1.2vw, 1.05rem); gap: 6px; }
+.k-rows.dense .k-chore { -webkit-line-clamp: 1; }
+.k-all-done { flex: 1; margin: 0; font-size: clamp(1.2rem, 2vw, 1.7rem); font-weight: 800; color: var(--k-gold); }
 .k-row.done .k-title { color: var(--k-muted); }
 .k-row.excused { opacity: .4; text-decoration: line-through; }
 .k-by { display: block; font-size: .7em; color: var(--k-muted); font-weight: 600; }
@@ -68,3 +73,6 @@
 [data-theme="spiderman"] .kitchen { --k-bg: #070c1c; --k-card: #111a33; --k-ink: #eef2fb; --k-muted: #b0bbd6; --k-line: #243156; --k-red: #c4141d; --k-gold: #7fa6ff; --k-heading: "Bangers", "Impact", sans-serif; }
 [data-theme="thor"] .kitchen { --k-bg: #0b0e12; --k-card: #161b22; --k-ink: #eef2f6; --k-muted: #b2bcc6; --k-line: #29313b; --k-red: #2f67c9; --k-gold: #f2c230; --k-heading: "Cinzel", serif; }
 [data-theme="classic"] .kitchen { --k-bg: #0f0c24; --k-card: #1b1640; --k-ink: #f4f1ff; --k-muted: #b2abd6; --k-line: #332c63; --k-red: #5b3fd6; --k-gold: #ffc93c; --k-heading: "Nunito", system-ui, sans-serif; }
+
+/* Wide lettering needs a smaller card title so kid names fit */
+[data-theme="thor"] .k-card-title, [data-theme="ironman"] .k-card-title { font-size: clamp(1rem, 1.75vw, 1.5rem); }

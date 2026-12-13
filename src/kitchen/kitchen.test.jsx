@@ -94,27 +94,29 @@ test('shows the set-location hint when the family has none', async () => {
   expect(fetchForecast).not.toHaveBeenCalled()
 })
 
-test('renders a card per kid with X of Y done and a Shared card', async () => {
+test('renders a card per kid listing only what is left, with X of Y done, and a Shared card', async () => {
   await mount()
   const maya = screen.getByRole('region', { name: 'Maya' })
   expect(within(maya).getByText('1 of 3 done')).toBeInTheDocument()
-  for (const t of ['Make bed', 'Trash', 'Room']) expect(within(maya).getByText(t)).toBeInTheDocument()
+  for (const t of ['Trash', 'Room']) expect(within(maya).getByText(t)).toBeInTheDocument() // waiting + to do
+  expect(within(maya).queryByText('Make bed')).not.toBeInTheDocument() // done: hidden
   const leo = screen.getByRole('region', { name: 'Leo' })
   expect(within(leo).getByText('1 of 2 done')).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Shared' })).getByText('1 of 1 done')).toBeInTheDocument()
 })
 
-test("a done shared chore shows 'done by <name>'", async () => {
+test('a card with nothing left says All done', async () => {
   await mount()
   const shared = screen.getByRole('region', { name: 'Shared' })
-  expect(within(shared).getByText('Done by Leo')).toBeInTheDocument()
+  expect(within(shared).queryByText('Dishes')).not.toBeInTheDocument()
+  expect(within(shared).getByText('All done! 🎉')).toBeInTheDocument()
 })
 
-test('excused rows are greyed', async () => {
+test('excused chores are hidden like finished ones', async () => {
   await mount()
   const leo = screen.getByRole('region', { name: 'Leo' })
-  expect(within(leo).getByText('Piano').closest('li')).toHaveClass('excused')
-  expect(within(leo).getByText('Dog').closest('li')).not.toHaveClass('excused')
+  expect(within(leo).queryByText('Piano')).not.toBeInTheDocument()
+  expect(within(leo).getByText('Dog')).toBeInTheDocument()
 })
 
 test('a kid with no chores says so, and the Shared card is omitted when there are none', async () => {
@@ -315,4 +317,12 @@ describe('exit', () => {
     expect(screen.queryByText('parent home')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Maya' })).toBeInTheDocument()
   })
+})
+
+test('a long list switches to one line per chore so it fits; a short list does not', async () => {
+  const many = Array.from({ length: 8 }, (_, i) => row(`Chore ${i}`, { status: 'open', assignees: ['maya'] }))
+  api.listInstances.mockResolvedValue([...many, row('Dog', { status: 'open', assignees: ['leo'] })])
+  await mount()
+  expect(within(screen.getByRole('region', { name: 'Maya' })).getByRole('list')).toHaveClass('dense')
+  expect(within(screen.getByRole('region', { name: 'Leo' })).getByRole('list')).not.toHaveClass('dense')
 })
