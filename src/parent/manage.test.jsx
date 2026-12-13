@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import * as api from '../api/index.js'
@@ -389,4 +389,35 @@ test('realtime reloads wait while a batch add is in flight, then reload once', a
   await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(2))
   realtime()
   await waitFor(() => expect(api.listFamilyPhotos).toHaveBeenCalledTimes(3))
+})
+
+test('the chores list is grouped by kid, then by how often, with shared chores separate', async () => {
+  const base = { family_id: 'f1', emoji: '⭐', time_of_day: null, weekdays: null, due_date: null, starts_on: '2026-11-01', active: true }
+  api.listChores.mockResolvedValue([
+    { ...base, id: 'c1', title: 'Make bed', stars: 5, repeat: 'daily', assignees: ['maya'] },
+    { ...base, id: 'c2', title: 'Water plants', stars: 2, repeat: 'weekly', weekdays: [3, 6], assignees: ['maya'] },
+    { ...base, id: 'c3', title: 'Trash', stars: 3, repeat: 'weekly', weekdays: [1], assignees: ['leo'] },
+    { ...base, id: 'c4', title: 'Dishes', stars: 2, repeat: 'daily', assignees: ['maya', 'leo'] },
+  ])
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  const maya = await screen.findByRole('region', { name: 'Maya' })
+  expect(within(maya).getByRole('button', { name: /maya.*2 chores.*39⭐/i })).toHaveAttribute('aria-expanded', 'true')
+  const daily = within(maya).getByRole('list', { name: 'Every day' })
+  expect(within(daily).getByText('Make bed')).toBeInTheDocument()
+  expect(within(within(maya).getByRole('list', { name: 'Certain days' })).getByText('Water plants')).toBeInTheDocument()
+  expect(within(maya).queryByText('Trash')).not.toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Leo' })).getByText('Trash')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Shared' })).getByText('Dishes')).toBeInTheDocument()
+})
+
+test("tapping a kid's header collapses and expands their chores", async () => {
+  const base = { family_id: 'f1', emoji: '⭐', time_of_day: null, weekdays: null, due_date: null, starts_on: '2026-11-01', active: true }
+  api.listChores.mockResolvedValue([{ ...base, id: 'c1', title: 'Make bed', stars: 5, repeat: 'daily', assignees: ['maya'] }])
+  renderAs(PAT, <ManageChores />, { route: '/parent/chores' })
+  const header = await screen.findByRole('button', { name: /maya/i })
+  await userEvent.click(header)
+  expect(header).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText('Make bed')).not.toBeInTheDocument()
+  await userEvent.click(header)
+  expect(screen.getByText('Make bed')).toBeInTheDocument()
 })
