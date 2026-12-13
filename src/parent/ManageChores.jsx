@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider.jsx'
 import { friendly } from '../lib/errors.js'
 import { formatTime } from '../lib/format.js'
 import { localToday } from '../lib/time.js'
+import { groupChoresByKid } from '../lib/choreGroups.js'
 import { useT } from '../i18n/index.jsx'
 
 const EMOJIS = ['🛏', '🪥', '🍽', '🧺', '🗑', '🧹', '🐶', '📚', '🎹', '🌱', '🚗', '🧸', '🍳', '🧽', '⭐']
@@ -136,6 +137,32 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
   )
 }
 
+/** One kid's (or the Shared) chores: a header that collapses, then Every day / Certain days / One-time lists. */
+function ChoreGroup({ group, collapsed, onToggle, renderRow }) {
+  const { t } = useT()
+  const summary = group.count === 1
+    ? t('chores.groupCountOne', { stars: group.weeklyStars })
+    : t('chores.groupCount', { n: group.count, stars: group.weeklyStars })
+  const sections = [['repeat.daily', group.daily], ['repeat.weekly', group.weekly], ['chores.oneTime', group.once]]
+  return (
+    <section className="card chore-group" aria-label={group.title}>
+      <button type="button" className="group-head" aria-expanded={!collapsed} onClick={onToggle}>
+        <span className="group-title">{group.title}</span>
+        <span className="small muted">{group.note ? `${group.note} · ` : ''}{summary}</span>
+        <span className="group-caret" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+      </button>
+      {!collapsed && (group.count === 0
+        ? <p className="small muted">{t('chores.noneForKid')}</p>
+        : sections.filter(([, list]) => list.length > 0).map(([key, list]) => (
+          <div key={key} className="group-section">
+            <h3 className="group-label">{t(key)}</h3>
+            <ul aria-label={t(key)} className="chore-lines">{list.map(renderRow)}</ul>
+          </div>
+        )))}
+    </section>
+  )
+}
+
 export default function ManageChores() {
   const { me } = useAuth()
   const { t, name } = useT()
@@ -143,6 +170,13 @@ export default function ManageChores() {
   const [chores, setChores] = useState(null)
   const [kids, setKids] = useState([])
   const [editing, setEditing] = useState(null)
+  const [collapsed, setCollapsed] = useState(() => new Set())
+  const toggle = (key) => setCollapsed((cur) => {
+    const next = new Set(cur)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -182,22 +216,29 @@ export default function ManageChores() {
       {error && <p className="error" role="alert">{error}</p>}
       {editing && <ChoreForm key={editing.id ?? "new"} initial={editing} kids={kids} today={today} onSave={save} onCancel={() => setEditing(null)} />}
       {chores?.length === 0 && !editing && <p className="muted">{t('chores.none')}</p>}
-      {chores?.map((c) => (
-        <div key={c.id} className="card chore">
-          <span className="emoji" aria-hidden="true">{c.emoji}</span>
-          <div className="body">
-            <div className="title">{name(c)} <span className="stars small">{c.stars}⭐</span></div>
-            <div className="small muted">
-              {describe(c, t)}{c.time_of_day && ` · ${formatTime(c.time_of_day)}`} · {c.assignees.map(nameOf).join(', ')}
-              {c.assignees.length > 1 && t('chores.sharedSuffix')}
-            </div>
-          </div>
-          <div className="stack">
-            <button className="btn small" onClick={() => setEditing({ ...c, time_of_day: c.time_of_day?.slice(0, 5) ?? '', weekdays: c.weekdays ?? [], due_date: c.due_date ?? '' })}>{t('common.edit')}</button>
-            <button className="btn small danger" onClick={() => remove(c)}>{t('common.delete')}</button>
-          </div>
-        </div>
-      ))}
+      {chores && chores.length > 0 && (() => {
+        const { kids: groups, shared } = groupChoresByKid(chores, kids)
+        const all = [...groups.map((g) => ({ ...g, key: g.kid.user_id, title: g.kid.display_name })),
+          ...(shared.count > 0 ? [{ ...shared, key: 'shared', title: t('chore.shared'), note: t('chores.firstPhotoWins') }] : [])]
+        return all.map((g) => (
+          <ChoreGroup key={g.key} group={g} collapsed={collapsed.has(g.key)} onToggle={() => toggle(g.key)}
+            renderRow={(c) => (
+              <li key={c.id} className="chore-line">
+                <span className="emoji" aria-hidden="true">{c.emoji}</span>
+                <div className="body">
+                  <div className="title">{name(c)} <span className="stars small">{c.stars}⭐</span></div>
+                  <div className="small muted">
+                    {c.repeat !== 'daily' && describe(c, t)}{c.repeat !== 'daily' && c.time_of_day && ' · '}{c.time_of_day && formatTime(c.time_of_day)}
+                  </div>
+                </div>
+                <div className="row">
+                  <button className="btn small" onClick={() => setEditing({ ...c, time_of_day: c.time_of_day?.slice(0, 5) ?? '', weekdays: c.weekdays ?? [], due_date: c.due_date ?? '' })}>{t('common.edit')}</button>
+                  <button className="btn small danger" onClick={() => remove(c)}>{t('common.delete')}</button>
+                </div>
+              </li>
+            )} />
+        ))
+      })()}
     </div>
   )
 }
