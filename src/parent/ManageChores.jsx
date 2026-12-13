@@ -35,6 +35,7 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
     formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
     nameRef.current?.focus({ preventScroll: true })
   }, [])
+  const [mode, setMode] = useState(initial.id && initial.assignees?.length > 1 ? 'shared' : 'each')
   const toggleKid = (id) => set({ assignees: c.assignees.includes(id) ? c.assignees.filter((k) => k !== id) : [...c.assignees, id] })
   const toggleDay = (d) => set({ weekdays: c.weekdays.includes(d) ? c.weekdays.filter((x) => x !== d) : [...c.weekdays, d].sort() })
 
@@ -49,7 +50,7 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
     setError('')
     setBusy(true)
     try {
-      await onSave({
+      const chore = {
         ...(c.id ? { id: c.id } : {}),
         family_id: c.family_id,
         title: c.title.trim(),
@@ -61,7 +62,15 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
         weekdays: c.repeat === 'weekly' ? c.weekdays : null,
         due_date: c.repeat === 'once' ? c.due_date : null,
         starts_on: c.starts_on,
-      }, c.assignees)
+      }
+      if (mode === 'shared' || c.assignees.length === 1) {
+        await onSave([[chore, c.assignees]])
+      } else {
+        // One chore per kid: the first kid keeps this chore (when editing); the others get copies starting today.
+        const [first, ...rest] = c.assignees
+        const { id: _omit, ...fields } = chore
+        await onSave([[chore, [first]], ...rest.map((kid) => [{ ...fields, starts_on: today }, [kid]])])
+      }
     } catch (err) {
       setError(friendly(err, t))
       setBusy(false)
@@ -116,7 +125,7 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
       </fieldset>
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="small muted" style={{ fontWeight: 700 }}>
-          {t('chores.who')} {c.assignees.length > 1 && <span className="pill">{t('chores.sharedHint')}</span>}
+          {t('chores.who')}
         </legend>
         <div className="toggles">
           {kids.map((k) => (
@@ -127,6 +136,16 @@ export function ChoreForm({ initial, kids, today, onSave, onCancel }) {
           ))}
         </div>
         {kids.length === 0 && <p className="small muted">{t('chores.addKidFirst')}</p>}
+        {c.assignees.length > 1 && (
+          <div className="assign-mode" role="radiogroup" aria-label={t('chores.forWho')}>
+            {[['each', 'chores.eachOwn', 'chores.eachOwnHint'], ['shared', 'chores.sharedMode', 'chores.sharedModeHint']].map(([value, label, hint]) => (
+              <label key={value} className={mode === value ? 'assign-option on' : 'assign-option'}>
+                <input type="radio" name="assign-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
+                <span><b>{t(label)}</b><br /><span className="small muted">{t(hint)}</span></span>
+              </label>
+            ))}
+          </div>
+        )}
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
@@ -189,8 +208,9 @@ export default function ManageChores() {
     load().catch((err) => setError(friendly(err, t)))
   }, [load])
 
-  async function save(chore, assignees) {
-    await api.saveChore(chore, assignees)
+  // items: [[chore, assigneeIds], ...] — one save per chore (several when each kid gets their own copy)
+  async function save(items) {
+    for (const [chore, assignees] of items) await api.saveChore(chore, assignees)
     setEditing(null)
     await load()
   }
