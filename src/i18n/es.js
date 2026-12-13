@@ -210,6 +210,7 @@ export default {
   "kids.starsUpdated": "Estrellas actualizadas.",
   "kids.title": "Niños",
   "kids.username": "Usuario (lo que escriben para entrar)",
+  "kitchen.allDone": "¡Todo listo! 🎉",
   "kitchen.exit": "Salir",
   "kitchen.exitConfirm": "Iniciar sesión y salir",
   "kitchen.exitHelp": "Un padre o madre debe iniciar sesión para salir de la pantalla de cocina.",

@@ -18,14 +18,22 @@ function Row({ row, shared, nameOf }) {
   )
 }
 
+// The kitchen shows only what's left (to do, or waiting for a parent); finished and excused chores are counted, not listed.
+const LEFT = new Set(['todo', 'waiting'])
+// Long lists switch to one line per chore so a whole day still fits on the screen.
+const DENSE_AFTER = 6
+
 function Card({ title, avatar, group, shared, nameOf }) {
   const { t } = useT()
+  const left = group.rows.filter((r) => LEFT.has(rowState(r)))
   return (
     <section className="k-card" aria-label={title}>
       <h2 className="k-card-title"><span aria-hidden="true">{avatar}</span> {title}</h2>
       {group.rows.length === 0
         ? <p className="k-empty">{t('kitchen.noChores')}</p>
-        : <ul className="k-rows">{group.rows.map((r) => <Row key={r.id} row={r} shared={shared} nameOf={nameOf} />)}</ul>}
+        : left.length === 0
+          ? <p className="k-all-done">{t('kitchen.allDone')}</p>
+          : <ul className={left.length > DENSE_AFTER ? 'k-rows dense' : 'k-rows'}>{left.map((r) => <Row key={r.id} row={r} shared={shared} nameOf={nameOf} />)}</ul>}
       {group.rows.length > 0 && <div className="k-progress">{t('kitchen.progress', { done: group.done, total: group.total })}</div>}
     </section>
   )

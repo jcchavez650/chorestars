@@ -210,6 +210,7 @@ export default {
   "kids.starsUpdated": "Stars updated.",
   "kids.title": "Kids",
   "kids.username": "Username (what they type to log in)",
+  "kitchen.allDone": "All done! 🎉",
   "kitchen.exit": "Exit",
   "kitchen.exitConfirm": "Sign in and exit",
   "kitchen.exitHelp": "A parent must sign in to leave the kitchen screen.",
