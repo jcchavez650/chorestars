@@ -181,6 +181,7 @@ export default {
   "history.reason.chore_undo": "Quehacer deshecho",
   "history.reason.redemption": "Gastado",
   "history.stars": "Estrellas",
+  "invite.signInToJoin": "Te invitaron a unirte a una familia. Crea una cuenta (o inicia sesión) y te llevaremos ahí.",
   "join.code": "Código de invitación",
   "join.submit": "Unirse a la familia",
   "join.title": "Unirse a una familia",

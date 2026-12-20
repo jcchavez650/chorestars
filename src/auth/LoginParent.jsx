@@ -4,9 +4,12 @@ import * as api from '../api/index.js'
 import { friendly } from '../lib/errors.js'
 import { useAuth } from './AuthProvider.jsx'
 import { LanguageToggle, useT } from '../i18n/index.jsx'
+import { readPendingInvite } from '../lib/pendingInvite.js'
 
 export default function LoginParent() {
-  const [mode, setMode] = useState('signin')
+  const invited = Boolean(readPendingInvite())
+  // Someone opening an invite link is usually new, so start on account creation.
+  const [mode, setMode] = useState(invited ? 'signup' : 'signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -45,6 +48,7 @@ export default function LoginParent() {
     <main className="screen center">
       <h1 className="logo">⭐ ChoreStars</h1>
       <h2>{mode === 'signin' ? t('parentLogin.titleSignIn') : t('parentLogin.titleSignUp')}</h2>
+      {invited && <p className="banner">{t('invite.signInToJoin')}</p>}
       <form className="stack" onSubmit={submit}>
         <label>{t('parentLogin.email')}
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />

@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as api from '../api/index.js'
 import { friendly } from '../lib/errors.js'
 import { useAuth } from './AuthProvider.jsx'
 import { useT } from '../i18n/index.jsx'
+import { clearPendingInvite, readPendingInvite } from '../lib/pendingInvite.js'
 
 export default function JoinFamily() {
   const params = useParams()
-  const [code, setCode] = useState(params.code ?? '')
+  const [code, setCode] = useState(params.code ?? readPendingInvite() ?? '')
+  // The invite has brought her here once; don't keep redirecting if she'd rather do something else.
+  useEffect(() => { clearPendingInvite() }, [])
   const [displayName, setDisplayName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom'
+import { HashRouter, Routes, Route, Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider.jsx'
 import LoginParent from './auth/LoginParent.jsx'
 import LoginKid from './auth/LoginKid.jsx'
@@ -10,6 +10,7 @@ import KitchenScreen from './kitchen/KitchenScreen.jsx'
 import * as api from './api/index.js'
 import { I18nProvider, LanguageToggle, useT } from './i18n/index.jsx'
 import { ThemeProvider } from './theme/index.jsx'
+import { savePendingInvite, readPendingInvite } from './lib/pendingInvite.js'
 
 function Welcome() {
   const { t } = useT()
@@ -42,7 +43,11 @@ function NoFamily() {
 function Home() {
   const { session, me } = useAuth()
   if (!session) return <Welcome />
-  if (!me) return <NoFamily />
+  if (!me) {
+    // Signed in from an invite link: go finish joining (the join screen clears the reminder).
+    const invite = readPendingInvite()
+    return invite ? <Navigate to={`/join/${invite}`} replace /> : <NoFamily />
+  }
   return <Navigate to={me.role === 'kid' ? '/kid' : me.role === 'kitchen' ? '/kitchen' : '/parent'} replace />
 }
 
@@ -59,6 +64,15 @@ function NeedsSession({ children }) {
   return session ? children : <Navigate to="/login" replace />
 }
 
+/** An invite link opened while signed out: remember the code, then sign up or sign in first. */
+function InviteRoute() {
+  const { session } = useAuth()
+  const { code } = useParams()
+  if (session) return <JoinFamily />
+  savePendingInvite(code)
+  return <Navigate to="/login" replace />
+}
+
 function Routed() {
   const { loading } = useAuth()
   const { t } = useT()
@@ -70,7 +84,7 @@ function Routed() {
       <Route path="/kid-login" element={<LoginKid />} />
       <Route path="/create-family" element={<NeedsSession><CreateFamily /></NeedsSession>} />
       <Route path="/join" element={<NeedsSession><JoinFamily /></NeedsSession>} />
-      <Route path="/join/:code" element={<NeedsSession><JoinFamily /></NeedsSession>} />
+      <Route path="/join/:code" element={<InviteRoute />} />
       <Route path="/kid/*" element={<Guard role="kid"><KidApp /></Guard>} />
       <Route path="/parent/*" element={<Guard role="parent"><ParentApp /></Guard>} />
       <Route path="/kitchen" element={<Guard role="kitchen"><KitchenScreen /></Guard>} />
