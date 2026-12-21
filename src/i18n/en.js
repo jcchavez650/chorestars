@@ -181,6 +181,7 @@ export default {
   "history.reason.chore_undo": "Chore undone",
   "history.reason.redemption": "Spent",
   "history.stars": "Stars",
+  "invite.signInToJoin": "You've been invited to join a family. Create an account (or sign in), and we'll take you there.",
   "join.code": "Invite code",
   "join.submit": "Join family",
   "join.title": "Join a family",
